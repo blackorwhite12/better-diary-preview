@@ -1302,10 +1302,12 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       100% { transform: scale(1) rotate(-6deg); opacity: .85; }
     }
     #diary-mock .meta { font-size: 11px; color: var(--ink-soft); line-height: 28px; padding-bottom: 0; border-bottom: 1px solid var(--line); margin-bottom: 0; }
-    #diary-mock .content { font-size: 14px; line-height: 28px; }
+    #diary-mock .content { font-size: 14px; line-height: 28px; text-indent: 2em; }
     #diary-mock .content:focus, #diary-mock .polish .col p:focus { outline: none; }
     #diary-mock .content { cursor: text; }
-    #diary-mock .content p { margin: 0; text-indent: 2em; }
+    #diary-mock .content:empty::before { content: attr(data-placeholder); color: var(--ink-soft); pointer-events: none; }
+    #diary-mock .content.is-listening:empty::before { content: ''; }
+    #diary-mock .content p, #diary-mock .content > div { margin: 0; text-indent: 2em; }
     #diary-mock .content.fs-s { font-size: 12px; }
     #diary-mock .content.fs-m { font-size: 14px; }
     #diary-mock .content.fs-l { font-size: 17px; }
@@ -1558,7 +1560,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.3.0（Build 29）</div>
+        <div class="app-version">叨叨日记 · v1.3.4（Build 33）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
@@ -1584,7 +1586,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <div class="rules"></div>
           <div class="body">
             <div class="meta" id="metaLine"></div>
-            <div class="content" id="contentArea" contenteditable="true"></div>
+            <div class="content" id="contentArea" contenteditable="true" data-placeholder="今天想记录点什么，点麦克风直接说。"></div>
           </div>
           <div class="seal" id="diarySeal" aria-label="已保存" hidden>已存</div>
         </div>
@@ -2048,8 +2050,51 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           current.loc = city;
           current.locSource = 'device';
           saveEntries(false);
+          requestEntryWeather(key);
           if (state.screen === 'diary' && state.activeDate === key) updateDiaryMeta(key);
         });
+      }
+
+      const WEATHER_CODES = {
+        0: '晴', 1: '大部晴朗', 2: '多云', 3: '阴', 45: '雾', 48: '雾凇',
+        51: '毛毛雨', 53: '毛毛雨', 55: '毛毛雨', 56: '冻毛毛雨', 57: '冻毛毛雨',
+        61: '小雨', 63: '中雨', 65: '大雨', 66: '冻雨', 67: '冻雨',
+        71: '小雪', 73: '中雪', 75: '大雪', 77: '米雪',
+        80: '阵雨', 81: '较强阵雨', 82: '强阵雨', 85: '阵雪', 86: '强阵雪',
+        95: '雷雨', 96: '雷暴冰雹', 99: '雷暴冰雹'
+      };
+      const weatherRequests = {};
+      function requestEntryWeather(key) {
+        const e = entry(key);
+        if (!e || e.sample || !e.loc || key !== todayKey || (e.wx && !e.wxLoc)) return;
+        const city = LOCATION_CITIES.find(item => item.name === e.loc);
+        if (!city) return;
+        const fresh = e.wxLoc === e.loc && e.wxFetchedAt && Date.now() - e.wxFetchedAt < 30 * 60 * 1000;
+        if (fresh || weatherRequests[key]) return;
+        const params = new URLSearchParams({
+          latitude: city.lat,
+          longitude: city.lon,
+          current: 'temperature_2m,weather_code',
+          timezone: 'auto',
+          forecast_days: '1'
+        });
+        weatherRequests[key] = fetch('https://api.open-meteo.com/v1/forecast?' + params.toString(), { cache: 'no-store' })
+          .then(response => {
+            if (!response.ok) throw new Error('weather request failed');
+            return response.json();
+          })
+          .then(data => {
+            const current = data && data.current;
+            if (!current || !Number.isFinite(Number(current.temperature_2m))) return;
+            const currentEntry = entry(key);
+            currentEntry.wx = (WEATHER_CODES[current.weather_code] || '天气') + ' ' + Math.round(current.temperature_2m) + '°C';
+            currentEntry.wxFetchedAt = Date.now();
+            currentEntry.wxLoc = currentEntry.loc;
+            saveEntries(false);
+            if (state.screen === 'diary' && state.activeDate === key) updateDiaryMeta(key);
+          })
+          .catch(() => {})
+          .finally(() => { delete weatherRequests[key]; });
       }
       function birthdaysForDate(key) {
         if (!BIRTHDAYS.length || !window.Solar) return [];
@@ -2146,7 +2191,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       let state = { screen: 'calendar', filter: null, tagFilter: null, searchScope: null, activeDate: todayKey, listening: false, step: 0, timer: null, transcript: '', spoken: [], justWritten: false };
 
       const sortedDates = () => Object.keys(DAYS).sort((a, b) => a - b);
-      const entry = key => DAYS[key] || (DAYS[key] = { wd: weekdayOf(key), wx: '', loc: '', locSource: '', main: null, sub: null, kws: [], content: ['今天想记录点什么，点麦克风直接说。'] });
+      const entry = key => DAYS[key] || (DAYS[key] = { wd: weekdayOf(key), wx: '', loc: '', locSource: '', main: null, sub: null, kws: [], content: [] });
 
       let saveTimer = null;
       function isRealEntry(e) {
@@ -2508,10 +2553,14 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       }
 
       function clearPlaceholderContent(e) {
-        if (e.content && e.content.length === 1 && e.content[0] === '今天想记录点什么，点麦克风直接说。') {
-          e.content = [];
-          e.segments = null;
-          $('#contentArea').innerHTML = '';
+        const placeholder = '今天想记录点什么，点麦克风直接说。';
+        const content = Array.isArray(e.content) ? e.content : [];
+        const cleaned = content.filter(text => String(text).trim() !== placeholder);
+        if (cleaned.length !== content.length) e.content = cleaned;
+        const area = $('#contentArea');
+        if (area) {
+          const visible = area.innerText.split('\n').map(text => text.trim()).filter(Boolean);
+          if (visible.every(text => text === placeholder)) area.innerHTML = '';
         }
       }
 
@@ -2615,12 +2664,14 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       function renderDiary(key) {
         const e = entry(key);
         state.activeDate = key;
+        clearPlaceholderContent(e);
         refreshEntryLocationFromText(e);
         $('#diarySeal').hidden = true;
         const fmt = monthDayOf(key) + ' · ' + e.wd;
         $('#dayNavLabel').textContent = fmt;
         updateDiaryMeta(key);
         requestEntryFallbackLocation(key);
+        requestEntryWeather(key);
         if (e.segments) {
           $('#contentArea').innerHTML = e.segments.map(s => '<p>' + highlight(s.text, s.kws) + '</p>').join('');
         } else {
@@ -3498,6 +3549,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       function resetMicUI() {
         state.listening = false; state.step = 0; state.spoken = []; state.transcript = '';
         clearInterval(state.timer);
+        $('#contentArea').classList.remove('is-listening');
         $('#micBtn').classList.remove('listening');
         $('#listenBar').hidden = true;
         $('#transcript').hidden = true;
@@ -3505,6 +3557,12 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         $('#polishCard').hidden = true;
         $('#micHint').textContent = '点击开始说日记，再点一次结束';
         setMicIcon();
+      }
+
+      function segmentsFromContent(content, dim) {
+        return (content || []).filter(Boolean).map(text => ({
+          time: '', dim: projectDimKey(dim || 'happy'), text, kws: []
+        }));
       }
 
       const NativeSpeech = window.capacitorSpeechRecognition && window.capacitorSpeechRecognition.SpeechRecognition;
@@ -3545,11 +3603,12 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           return;
         }
         const e = entry(state.activeDate);
+        const priorContent = (e.content || []).filter(Boolean).slice();
         const paragraphs = text.split(/(?<=[。！？!?])|\n+/).map(part => part.trim()).filter(Boolean);
         paragraphs.forEach(paragraph => {
           if (!e.content.includes(paragraph)) e.content.push(paragraph);
         });
-        if (!e.segments) e.segments = [];
+        if (!Array.isArray(e.segments) || !e.segments.length) e.segments = segmentsFromContent(priorContent, e.main);
         const nowTime = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
         e.segments.push({ time: nowTime, dim: inferImportDimension(text), text, kws: [] });
         e.main = inferImportDimension(text);
@@ -3575,13 +3634,9 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           const sealEl = $('#diarySeal');
           if (sealEl) sealEl.hidden = true;
           const e = entry(state.activeDate);
-          if (state.justWritten) {
-            state.justWritten = false;
-            e.content = [];
-            e.segments = null;
-            $('#contentArea').innerHTML = '';
-            scheduleSave();
-          }
+          clearPlaceholderContent(e);
+          $('#contentArea').classList.add('is-listening');
+          state.justWritten = false;
           $('#polishCard').hidden = true;
           $('#micBtn').classList.add('listening');
           $('#listenBar').hidden = false;
@@ -3617,13 +3672,9 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         const sealEl = $('#diarySeal');
         if (sealEl) sealEl.hidden = true;
         const e = entry(state.activeDate);
-        if (state.justWritten) {
-          state.justWritten = false;
-          e.content = [];
-          e.segments = null;
-          $('#contentArea').innerHTML = '';
-          scheduleSave();
-        }
+        clearPlaceholderContent(e);
+        $('#contentArea').classList.add('is-listening');
+        state.justWritten = false;
         $('#polishCard').hidden = true;
         $('#micBtn').classList.add('listening');
         $('#listenBar').hidden = false;
@@ -3718,14 +3769,17 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           '<div class="col-divider"></div>' +
           '<div class="col"><div class="col-head"><h4>润色后</h4><button type="button" class="write-btn" data-write="clean">写上</button></div><p contenteditable="true" data-p="clean">' + esc(cleanText) + '</p></div>' +
           '</div>';
-        e.content = cleanText ? cleanText.split(/(?<=。)/g).filter(Boolean) : e.content;
+        const priorContent = (e.content || []).filter(Boolean).slice();
+        if (cleanText) {
+          e.content = priorContent.concat(cleanText.split(/(?<=[。！？!?])|\n+/).map(part => part.trim()).filter(Boolean));
+        }
         if (cleanText) {
           e.main = projectDimKey(e.main || segDims[0] || 'happy');
           e.sub = e.sub || segDims[1] || null;
           e.extra = null;
           const nowTime = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
           const newSegs = groups.map((g, i) => ({ time: i === 0 ? nowTime : '', dim: segDims[i], text: g.text, kws: g.kws }));
-          const prev = (e.segments && e.segments.length) ? e.segments : [];
+          const prev = (e.segments && e.segments.length) ? e.segments : segmentsFromContent(priorContent, e.main);
           e.segments = prev.concat(newSegs);
           e.kws = e.segments.reduce((a, s) => a.concat(s.kws), []);
           saveEntries(false);
@@ -4176,6 +4230,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         e.content = $('#contentArea').innerText.split('\n').map(s => s.trim()).filter(Boolean);
         e.segments = null;
         refreshEntryLocationFromText(e);
+        requestEntryWeather(state.activeDate);
         updateDiaryMeta(state.activeDate);
         scheduleSave();
       });
@@ -4184,6 +4239,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         e.content = $('#contentArea').innerText.split('\n').map(s => s.trim()).filter(Boolean);
         e.segments = null;
         refreshEntryLocationFromText(e);
+        requestEntryWeather(state.activeDate);
         updateDiaryMeta(state.activeDate);
         requestEntryFallbackLocation(state.activeDate);
         saveEntries(false);
@@ -4326,6 +4382,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       }, 1200);
     })();
   </script>
+  <script src="./native-storage-sync.js"></script>
 </div>
 
 </body>
