@@ -1568,7 +1568,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.3.6（Build 35）</div>
+        <div class="app-version">叨叨日记 · v1.3.7（Build 36）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
@@ -1987,8 +1987,10 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           if (index < 0) return;
           let lastIndex = index;
           while ((index = value.indexOf(city.name, index + 1)) >= 0) lastIndex = index;
-          const before = value.slice(Math.max(0, lastIndex - 3), lastIndex);
-          const score = /(?:在|到|去了|去|回到|回|来到|抵达|位于|住在)/.test(before) ? 3 : 1;
+          const before = value.slice(Math.max(0, lastIndex - 18), lastIndex);
+          if (/(?:明天|次日|第二天|后天|下次|下月|下个月|下周|周末|将来|以后|之后|随后|计划|准备|打算|预计|可能|要去|想去|将去)[^。！？]{0,10}(?:去|到|前往)?$/.test(before)) return;
+          const current = /(?:我在|人在|住在|位于|现在在|今天在|留在|回到|来到|抵达)[^。！？]{0,6}$/.test(before);
+          const score = current ? 5 : /(?:在|到|去了|去)/.test(before) ? 2 : 1;
           if (!best || score > best.score || (score === best.score && lastIndex > best.index)) {
             best = { name: city.name, score, index: lastIndex };
           }
@@ -2031,6 +2033,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       }
       function refreshEntryLocationFromText(e) {
         if (!e || e.sample) return e ? (e.loc || '') : '';
+        if (e.locSource === 'device' || e.locSource === 'manual') return e.loc || '';
         const found = cityFromText(entryTextValue(e));
         if (found) {
           e.loc = found;
@@ -2058,10 +2061,10 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       }
       function requestEntryFallbackLocation(key) {
         const e = entry(key);
-        if (e.sample || e.loc || e.locSource === 'manual') return;
+        if (e.sample || e.locSource === 'manual' || key !== todayKey) return;
         requestDeviceCity().then(city => {
           const current = entry(key);
-          if (!city || current.loc) return;
+          if (!city || current.locSource === 'manual') return;
           current.loc = city;
           current.locSource = 'device';
           saveEntries(false);
