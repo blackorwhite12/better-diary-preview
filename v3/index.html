@@ -3035,10 +3035,11 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
 
       function normalizeWorldHistory(events) {
         const seen = new Set();
-        return events
+        const candidates = events
           .map(event => ({
             year: String(event.year || '').replace(/年$/, '').trim(),
-            text: textFromHtml(event.text || event.title || '')
+            text: textFromHtml(event.text || event.title || ''),
+            recommend: event.recommend === true
           }))
           .filter(event => event.year && event.text)
           .filter(event => {
@@ -3047,6 +3048,8 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
             seen.add(key);
             return true;
           })
+        const major = candidates.filter(event => event.recommend);
+        return (major.length >= 3 ? major : candidates)
           .sort((a, b) => Number(a.year) - Number(b.year))
           .slice(0, 3)
           .map(event => ({ ...event, text: Array.from(event.text).slice(0, 92).join('') }));
