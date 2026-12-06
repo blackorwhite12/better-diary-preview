@@ -1568,7 +1568,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.3.5（Build 34）</div>
+        <div class="app-version">叨叨日记 · v1.3.6（Build 35）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
@@ -3000,43 +3000,77 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         });
       }
 
+      async function requestHistoryJson(url) {
+        if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
+          try {
+            const Http = window.Capacitor.registerPlugin('CapacitorHttp');
+            const result = await Http.get({
+              url,
+              responseType: 'json',
+              connectTimeout: 7000,
+              readTimeout: 7000
+            });
+            if (result && result.status >= 200 && result.status < 300 && result.data) return result.data;
+          } catch (_) {}
+        }
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 7000);
+        try {
+          const response = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+          if (!response.ok) throw new Error('history request failed');
+          return await response.json();
+        } catch (_) {
+          return null;
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      function textFromHtml(value) {
+        const source = String(value || '');
+        return (new DOMParser().parseFromString(source, 'text/html').body.textContent || '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      function normalizeWorldHistory(events) {
+        const seen = new Set();
+        return events
+          .map(event => ({
+            year: String(event.year || '').replace(/年$/, '').trim(),
+            text: textFromHtml(event.text || event.title || '')
+          }))
+          .filter(event => event.year && event.text)
+          .filter(event => {
+            const key = event.year + event.text;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          })
+          .sort((a, b) => Number(a.year) - Number(b.year))
+          .slice(0, 3)
+          .map(event => ({ ...event, text: Array.from(event.text).slice(0, 92).join('') }));
+      }
+
       async function fetchWorldHistory(month, day) {
         const mm = String(month).padStart(2, '0');
         const dd = String(day).padStart(2, '0');
+        const baike = await requestHistoryJson('https://baike.baidu.com/cms/home/eventsOnHistory/' + mm + '.json');
+        const monthData = baike && (baike[mm] || baike[Number(mm)]);
+        const baikeEvents = monthData && Array.isArray(monthData[mm + dd])
+          ? monthData[mm + dd].filter(event => event && event.type === 'event')
+          : [];
+        const normalizedBaike = normalizeWorldHistory(baikeEvents);
+        if (normalizedBaike.length) return normalizedBaike;
+
         const urls = [
           'https://api.wikimedia.org/feed/v1/wikipedia/zh/onthisday/events/' + mm + '/' + dd,
           'https://zh.wikipedia.org/api/rest_v1/feed/onthisday/events/' + mm + '/' + dd
         ];
         for (const url of urls) {
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 7000);
-          try {
-            const response = await fetch(url, { signal: controller.signal, cache: 'no-store' });
-            if (!response.ok) throw new Error('history request failed');
-            const data = await response.json();
-            const seen = new Set();
-            const events = (data.events || [])
-              .map(event => ({
-                year: String(event.year || '').replace(/年$/, '').trim(),
-                text: String(event.text || event.title || '').replace(/\s+/g, ' ').trim()
-              }))
-              .filter(event => event.year && event.text)
-              .filter(event => {
-                const key = event.year + event.text;
-                if (seen.has(key)) return false;
-                seen.add(key);
-                return true;
-              })
-              .sort((a, b) => Number(a.year) - Number(b.year))
-              .slice(0, 3)
-              .map(event => ({ ...event, text: Array.from(event.text).slice(0, 92).join('') }));
-            if (!events.length) throw new Error('history events empty');
-            return events;
-          } catch (_) {
-            if (url === urls[urls.length - 1]) return null;
-          } finally {
-            clearTimeout(timer);
-          }
+          const data = await requestHistoryJson(url);
+          const normalized = normalizeWorldHistory(data && Array.isArray(data.events) ? data.events : []);
+          if (normalized.length) return normalized;
         }
         return null;
       }
