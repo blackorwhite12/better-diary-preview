@@ -1206,6 +1206,14 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       color: var(--ink-soft); background: color-mix(in srgb, var(--paper) 46%, transparent);
     }
     #diary-mock .otd-history-list li b { color: var(--ink); }
+    #diary-mock .otd-history-list li.is-status {
+      grid-template-columns: 1fr; text-align: center; color: var(--ink-soft);
+    }
+    #diary-mock .otd-history-retry {
+      margin: 0 auto; border: none; border-radius: 999px; padding: 4px 10px;
+      background: color-mix(in srgb, var(--gold) 18%, transparent);
+      color: var(--ink); font: inherit; cursor: pointer;
+    }
     #diary-mock .otd-years { flex: 0 0 auto; max-height: 220px; overflow-y: auto; padding-top: 7px; }
     #diary-mock .otd-past-card .yr-card {
       margin-bottom: 6px; padding: 8px 9px; border-radius: 9px;
@@ -1560,7 +1568,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.3.4（Build 33）</div>
+        <div class="app-version">叨叨日记 · v1.3.5（Build 34）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
@@ -1882,11 +1890,9 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         { k: 'friend', label: '朋友可见', icon: 'users' }
       ];
       const visLabel = e => ({ self: '仅自己', partner: '伴侣可见', child: '孩子可见', friend: '朋友可见' })[e.vis || 'self'];
-      const WORLD_OTD = [
-        { y: '1965', t: '新加坡独立' },
-        { y: '1974', t: '尼克松因水门事件辞职' },
-        { y: '2007', t: '北京奥运会倒计时一周年' }
-      ];
+      const WORLD_HISTORY_CACHE_KEY = 'better-diary-world-history-v1';
+      const WORLD_HISTORY_TTL = 30 * 60 * 1000;
+      let worldHistoryRequestToken = 0;
       const MINE_OTD = [
         { y: '2025', dim: 'happy', text: '和小王第一次去爬山，累但值得。' },
         { y: '2024', dim: 'miss', text: '外婆走后的第一个夏天，梦见她了。' },
@@ -2894,10 +2900,11 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         const selectedDate = parseDateKey(date);
         $('#otdDate').textContent = monthDayOf(date);
         $('#otdTodayDate').textContent = monthDayOf(date);
-        const wl = $('#otdWorldList'); wl.innerHTML = '';
-        WORLD_OTD.forEach(w => {
-          wl.appendChild(el('li', '', '<b>' + w.y + '</b>' + esc(w.t)));
-        });
+        const wl = $('#otdWorldList');
+        wl.onclick = event => {
+          if (event.target.closest('.otd-history-retry')) loadWorldHistory(selectedDate.month + 1, selectedDate.day, true);
+        };
+        loadWorldHistory(selectedDate.month + 1, selectedDate.day);
         const pl = $('#otdPastList'); pl.innerHTML = '';
         const years = [1, 2, 3, 4].map(offset => selectedDate.year - offset);
         years.forEach(year => {
@@ -2945,6 +2952,105 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         const v = $('#otdView');
         v.classList.add('open');
         icons();
+      }
+
+      function readWorldHistoryCache() {
+        try {
+          const value = JSON.parse(localStorage.getItem(WORLD_HISTORY_CACHE_KEY) || '{}');
+          return value && typeof value === 'object' ? value : {};
+        } catch (_) {
+          return {};
+        }
+      }
+
+      function saveWorldHistoryCache(cache) {
+        try { localStorage.setItem(WORLD_HISTORY_CACHE_KEY, JSON.stringify(cache)); } catch (_) {}
+      }
+
+      function renderWorldHistory(events, error) {
+        const list = $('#otdWorldList');
+        list.innerHTML = '';
+        if (error) {
+          const item = el('li', 'is-status', '');
+          item.appendChild(document.createTextNode('历史资料暂时无法获取'));
+          const retry = el('button', 'otd-history-retry', '重新查询');
+          retry.type = 'button';
+          item.appendChild(retry);
+          list.appendChild(item);
+          return;
+        }
+        events.forEach(event => {
+          const item = el('li', '', '');
+          item.appendChild(el('b', '', esc(event.year)));
+          item.appendChild(el('span', '', esc(event.text)));
+          list.appendChild(item);
+        });
+      }
+
+      async function fetchWorldHistory(month, day) {
+        const mm = String(month).padStart(2, '0');
+        const dd = String(day).padStart(2, '0');
+        const urls = [
+          'https://api.wikimedia.org/feed/v1/wikipedia/zh/onthisday/events/' + mm + '/' + dd,
+          'https://zh.wikipedia.org/api/rest_v1/feed/onthisday/events/' + mm + '/' + dd
+        ];
+        for (const url of urls) {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 7000);
+          try {
+            const response = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+            if (!response.ok) throw new Error('history request failed');
+            const data = await response.json();
+            const seen = new Set();
+            const events = (data.events || [])
+              .map(event => ({
+                year: String(event.year || '').replace(/年$/, '').trim(),
+                text: String(event.text || event.title || '').replace(/\s+/g, ' ').trim()
+              }))
+              .filter(event => event.year && event.text)
+              .filter(event => {
+                const key = event.year + event.text;
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+              })
+              .sort((a, b) => Number(a.year) - Number(b.year))
+              .slice(0, 3)
+              .map(event => ({ ...event, text: Array.from(event.text).slice(0, 92).join('') }));
+            if (!events.length) throw new Error('history events empty');
+            return events;
+          } catch (_) {
+            if (url === urls[urls.length - 1]) return null;
+          } finally {
+            clearTimeout(timer);
+          }
+        }
+        return null;
+      }
+
+      async function loadWorldHistory(month, day, force) {
+        const token = ++worldHistoryRequestToken;
+        const key = String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+        const cache = readWorldHistoryCache();
+        const cached = cache[key];
+        if (cached && Array.isArray(cached.events) && cached.events.length) {
+          renderWorldHistory(cached.events);
+          if (!force && Date.now() - Number(cached.fetchedAt || 0) < WORLD_HISTORY_TTL) return;
+        } else {
+          const list = $('#otdWorldList');
+          list.innerHTML = '';
+          list.appendChild(el('li', 'is-status', '正在查询这一天的世界历史…'));
+        }
+        const events = await fetchWorldHistory(month, day);
+        if (token !== worldHistoryRequestToken) return;
+        if (!events) {
+          if (cached && Array.isArray(cached.events) && cached.events.length) return;
+          renderWorldHistory([], true);
+          return;
+        }
+        cache[key] = { events, fetchedAt: Date.now() };
+        saveWorldHistoryCache(cache);
+        renderWorldHistory(events);
       }
 
       function closeOTD() {
