@@ -2,7 +2,7 @@
   'use strict';
 
   const SNAPSHOT_KEY = 'better-diary-native-snapshot-v2';
-  const IMPORT_MARKER = 'better-diary-remote-import-v2';
+  const IMPORT_MARKER = 'better-diary-remote-import-v3';
   const native = window.Capacitor &&
     typeof window.Capacitor.isNativePlatform === 'function' &&
     window.Capacitor.isNativePlatform();

@@ -1775,6 +1775,15 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
 
   <script>
     (function () {
+      const native = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
+      if (native && /^https?:$/.test(location.protocol) && !localStorage.getItem('better-diary-remote-import-v3')) {
+        window.__DIARY_STORAGE_IMPORT_PENDING__ = true;
+      }
+    })();
+  </script>
+
+  <script>
+    (function () {
       const root = document.getElementById('diary-mock');
       const DIMS = [
         { key: 'happy', name: '开心', color: '#5f91c7', icon: 'smile', tone: 'warm' },
@@ -2239,6 +2248,10 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         }
       }
       function saveEntries(announce) {
+        if (window.__DIARY_STORAGE_IMPORT_PENDING__) {
+          window.__DIARY_STORAGE_IMPORT_DEFERRED__ = true;
+          return;
+        }
         clearTimeout(saveTimer);
         saveTimer = null;
         pruneSampleEntriesIfNeeded();
@@ -4488,7 +4501,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       }, 1200);
     })();
   </script>
-  <script src="./native-storage-sync.js?v=2"></script>
+  <script src="./native-storage-sync.js?v=3"></script>
 </div>
 
 </body>

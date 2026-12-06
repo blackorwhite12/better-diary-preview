@@ -1,11 +1,11 @@
-const CACHE_NAME = 'better-diary-v48';
+const CACHE_NAME = 'better-diary-v49';
 const APP_SHELL = [
   './index.html',
   './manifest.webmanifest',
   './vendor/capacitor.js',
   './vendor/speech-recognition.js',
   './vendor/lunar.js',
-  './native-storage-sync.js?v=2',
+  './native-storage-sync.js?v=3',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
