@@ -1,8 +1,8 @@
 (function () {
   'use strict';
 
-  const SNAPSHOT_KEY = 'better-diary-native-snapshot-v1';
-  const IMPORT_MARKER = 'better-diary-remote-import-v1';
+  const SNAPSHOT_KEY = 'better-diary-native-snapshot-v2';
+  const IMPORT_MARKER = 'better-diary-remote-import-v2';
   const native = window.Capacitor &&
     typeof window.Capacitor.isNativePlatform === 'function' &&
     window.Capacitor.isNativePlatform();
@@ -28,7 +28,7 @@
     clearTimeout(mirrorTimer);
     try {
       const snapshot = {
-        version: 1,
+        version: 2,
         origin: location.origin,
         savedAt: new Date().toISOString(),
         values: readLocalStorage()
@@ -58,11 +58,10 @@
     const snapshot = JSON.parse(result.value);
     const values = snapshot && snapshot.values;
     if (!values || typeof values !== 'object') return false;
+    localStorage.clear();
     Object.keys(values).forEach(key => {
       const value = values[key];
-      if (typeof value === 'string' && !localStorage.getItem(key)) {
-        localStorage.setItem(key, value);
-      }
+      if (typeof value === 'string') localStorage.setItem(key, value);
     });
     localStorage.setItem(IMPORT_MARKER, new Date().toISOString());
     return true;
