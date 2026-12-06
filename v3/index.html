@@ -2034,6 +2034,8 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       function refreshEntryLocationFromText(e) {
         if (!e || e.sample) return e ? (e.loc || '') : '';
         if (e.locSource === 'device' || e.locSource === 'manual') return e.loc || '';
+        const previousLoc = e.loc || '';
+        const previousSource = e.locSource || '';
         const found = cityFromText(entryTextValue(e));
         if (found) {
           e.loc = found;
@@ -2042,6 +2044,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           e.loc = '';
           e.locSource = '';
         }
+        if (e.loc !== previousLoc || e.locSource !== previousSource) scheduleSave();
         return e.loc || '';
       }
       function metaTextForEntry(key, e, includeVisibility) {
