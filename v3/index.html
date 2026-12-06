@@ -3052,15 +3052,24 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           .map(event => ({ ...event, text: Array.from(event.text).slice(0, 92).join('') }));
       }
 
+      function baikeWorldHistory(data, mm, dd) {
+        const monthData = data && (data[mm] || data[Number(mm)]);
+        const events = monthData && Array.isArray(monthData[mm + dd])
+          ? monthData[mm + dd].filter(event => event && event.type === 'event')
+          : [];
+        return normalizeWorldHistory(events);
+      }
+
       async function fetchWorldHistory(month, day) {
         const mm = String(month).padStart(2, '0');
         const dd = String(day).padStart(2, '0');
+        const localUrl = new URL('./history/' + mm + '.json', location.href).href;
+        const localData = await requestHistoryJson(localUrl);
+        const localEvents = baikeWorldHistory(localData, mm, dd);
+        if (localEvents.length) return localEvents;
+
         const baike = await requestHistoryJson('https://baike.baidu.com/cms/home/eventsOnHistory/' + mm + '.json');
-        const monthData = baike && (baike[mm] || baike[Number(mm)]);
-        const baikeEvents = monthData && Array.isArray(monthData[mm + dd])
-          ? monthData[mm + dd].filter(event => event && event.type === 'event')
-          : [];
-        const normalizedBaike = normalizeWorldHistory(baikeEvents);
+        const normalizedBaike = baikeWorldHistory(baike, mm, dd);
         if (normalizedBaike.length) return normalizedBaike;
 
         const urls = [
