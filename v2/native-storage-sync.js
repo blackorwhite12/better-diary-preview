@@ -1,0 +1,106 @@
+(function () {
+  'use strict';
+
+  const SNAPSHOT_KEY = 'better-diary-native-snapshot-v2';
+  const IMPORT_MARKER = 'better-diary-remote-import-v3';
+  const native = window.Capacitor &&
+    typeof window.Capacitor.isNativePlatform === 'function' &&
+    window.Capacitor.isNativePlatform();
+  if (!native) return;
+
+  const Preferences = window.Capacitor.registerPlugin('Preferences');
+  const remote = /^https?:$/.test(location.protocol);
+  let mirrorTimer = 0;
+  let mirroring = false;
+
+  function readLocalStorage() {
+    const values = {};
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key) values[key] = localStorage.getItem(key);
+    }
+    return values;
+  }
+
+  async function mirrorToNative() {
+    if (mirroring) return;
+    mirroring = true;
+    clearTimeout(mirrorTimer);
+    try {
+      const snapshot = {
+        version: 2,
+        origin: location.origin,
+        savedAt: new Date().toISOString(),
+        values: readLocalStorage()
+      };
+      await Preferences.set({
+        key: SNAPSHOT_KEY,
+        value: JSON.stringify(snapshot)
+      });
+      document.documentElement.dataset.diaryStorageSync = 'ready';
+    } catch (error) {
+      document.documentElement.dataset.diaryStorageSync = 'error';
+      console.error('日记原生备份失败', error);
+    } finally {
+      mirroring = false;
+    }
+  }
+
+  function scheduleMirror() {
+    clearTimeout(mirrorTimer);
+    mirrorTimer = setTimeout(mirrorToNative, 700);
+  }
+
+  async function restoreFromNative() {
+    if (localStorage.getItem(IMPORT_MARKER)) return false;
+    const result = await Preferences.get({ key: SNAPSHOT_KEY });
+    if (!result || !result.value) return false;
+    const snapshot = JSON.parse(result.value);
+    const values = snapshot && snapshot.values;
+    if (!values || typeof values !== 'object') return false;
+    localStorage.clear();
+    Object.keys(values).forEach(key => {
+      const value = values[key];
+      if (typeof value === 'string') localStorage.setItem(key, value);
+    });
+    localStorage.setItem(IMPORT_MARKER, new Date().toISOString());
+    return true;
+  }
+
+  function watchStorageChanges() {
+    const setItem = Storage.prototype.setItem;
+    const removeItem = Storage.prototype.removeItem;
+    const clear = Storage.prototype.clear;
+    Storage.prototype.setItem = function (key, value) {
+      const result = setItem.call(this, key, value);
+      if (this === window.localStorage) scheduleMirror();
+      return result;
+    };
+    Storage.prototype.removeItem = function (key) {
+      const result = removeItem.call(this, key);
+      if (this === window.localStorage) scheduleMirror();
+      return result;
+    };
+    Storage.prototype.clear = function () {
+      const result = clear.call(this);
+      if (this === window.localStorage) scheduleMirror();
+      return result;
+    };
+  }
+
+  async function init() {
+    if (remote && await restoreFromNative()) {
+      location.reload();
+      return;
+    }
+    watchStorageChanges();
+    if (!remote) await mirrorToNative();
+    else scheduleMirror();
+    console.info('叨叨日记原生存储同步已启动', { remote });
+  }
+
+  init().catch(error => {
+    document.documentElement.dataset.diaryStorageSync = 'error';
+    console.error('日记原生存储同步失败', error);
+  });
+})();
