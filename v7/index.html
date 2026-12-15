@@ -121,11 +121,11 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       font-size: 8px; line-height: 1; color: #d2a352; opacity: .45;
     }
     #diary-mock[data-theme="warm"] .day-label { color: #695138; }
+    #diary-mock[data-theme="warm"] .day.today::before { color: #ffe099; opacity: .62; }
     #diary-mock[data-theme="warm"] .streak {
       background: #f5e7c9; color: #63461f;
     }
     #diary-mock[data-theme="cool"] .day { border-radius: 8px; }
-    #diary-mock[data-theme="cool"] .day.today { box-shadow: inset 0 0 0 1.5px var(--gold), 0 0 10px color-mix(in srgb, var(--gold) 55%, transparent); }
     #diary-mock[data-theme="cool"] .theme-btn { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 60%, transparent); }
     #diary-mock[data-theme="cool"] #calendarScreen {
       background-image: repeating-linear-gradient(135deg, transparent 0 18px, color-mix(in srgb, var(--gold) 7%, transparent) 18px 19px);
@@ -145,9 +145,6 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       -webkit-background-clip: text; background-clip: text; color: transparent;
     }
     #diary-mock[data-theme="cyber"] .f-chip { background: rgba(255, 255, 255, .04); backdrop-filter: blur(6px); }
-    #diary-mock[data-theme="cyber"] .day.today {
-      box-shadow: inset 0 0 0 1.5px var(--gold), 0 0 14px color-mix(in srgb, var(--gold) 70%, transparent);
-    }
     #diary-mock[data-theme="cyber"] .theme-btn { box-shadow: inset 0 0 0 1px var(--gold), 0 0 8px color-mix(in srgb, var(--gold) 50%, transparent); }
     #diary-mock[data-theme="botanical"] {
       --paper: #edf0e1;
@@ -229,10 +226,22 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       color: #7d976a; opacity: .4;
     }
     #diary-mock[data-theme="botanical"] .day.today {
-      background: color-mix(in srgb, #f8f5e8 90%, #c9aa67 10%);
-      box-shadow: inset 0 0 0 1.5px #b89a5f;
+      --today-bg: linear-gradient(160deg, #35634d 0%, #1d3b2f 100%);
+      --today-border: #d8dfae;
+      --today-shadow: 0 6px 15px rgba(28, 64, 47, .34);
+      --today-text: #fbf7dc;
+      --today-soft: #e6efd4;
+      --today-term: #f3e6a2;
+      --today-festival: #ffc4a6;
+      --today-other: #bdf2d3;
+      --today-circle-bg: #e5bf71;
+      --today-circle-ink: #22301f;
+      --today-circle-shadow: inset 0 0 0 1px rgba(255, 248, 220, .62), 0 2px 5px rgba(20, 52, 39, .34);
+      --today-dot-ring: rgba(251, 247, 220, .88);
+      background: var(--today-bg);
+      box-shadow: inset 0 0 0 1.5px var(--today-border), var(--today-shadow);
     }
-    #diary-mock[data-theme="botanical"] .day.today .num::before { background: #cdb077; }
+    #diary-mock[data-theme="botanical"] .day.today .num::before { background: var(--today-circle-bg); }
     #diary-mock[data-theme="botanical"] .day-label {
       color: #324e39; letter-spacing: .02em;
     }
@@ -325,8 +334,20 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       box-shadow: inset 0 0 0 1.5px rgba(236, 119, 53, .62);
     }
     #diary-mock[data-theme="basketball"] .day.today {
-      background: rgba(235, 118, 53, .20);
-      box-shadow: inset 0 0 0 1.5px #f08a45, 0 0 14px rgba(235, 110, 45, .20);
+      --today-bg: linear-gradient(160deg, #c94817 0%, #96280d 100%);
+      --today-border: #ffd28a;
+      --today-shadow: 0 0 0 1px rgba(255, 163, 89, .42), 0 6px 16px rgba(220, 78, 24, .42);
+      --today-text: #fff7ed;
+      --today-soft: #fff0dc;
+      --today-term: #fff1bf;
+      --today-festival: #ffd9df;
+      --today-other: #c8ffe2;
+      --today-circle-bg: #ffd27a;
+      --today-circle-ink: #2a1308;
+      --today-circle-shadow: inset 0 0 0 1px rgba(255, 247, 230, .72), 0 2px 6px rgba(74, 25, 8, .38);
+      --today-dot-ring: rgba(255, 247, 230, .9);
+      background: var(--today-bg);
+      box-shadow: inset 0 0 0 1.5px var(--today-border), var(--today-shadow);
     }
     #diary-mock[data-theme="basketball"] .day-label { color: #ffd9b9; }
     #diary-mock[data-theme="basketball"] .day-topline .term { color: #dc9b68; }
@@ -407,13 +428,25 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       box-shadow: inset 0 0 0 1.25px #8e8e93;
     }
     #diary-mock[data-theme="apple"] .day.today {
-      background: rgba(255,255,255,.95);
-      box-shadow: inset 0 0 0 1.5px #0071e3, 0 4px 14px rgba(0,113,227,.12);
+      --today-bg: linear-gradient(160deg, #0077ed 0%, #0052b8 100%);
+      --today-border: #ffffff;
+      --today-shadow: 0 6px 16px rgba(0, 80, 170, .36);
+      --today-text: #ffffff;
+      --today-soft: #eaf5ff;
+      --today-term: #ffe58f;
+      --today-festival: #ffd1dc;
+      --today-other: #b8ffdc;
+      --today-circle-bg: #ffffff;
+      --today-circle-ink: #0062cc;
+      --today-circle-shadow: inset 0 0 0 1px rgba(0, 85, 180, .12), 0 2px 6px rgba(0, 45, 100, .28);
+      --today-dot-ring: rgba(255, 255, 255, .94);
+      background: var(--today-bg);
+      box-shadow: inset 0 0 0 1.5px var(--today-border), var(--today-shadow);
     }
-    #diary-mock[data-theme="apple"] .day.today .num::before { background: #0071e3; }
-    #diary-mock[data-theme="apple"] .day.today .num { color: #fff; }
+    #diary-mock[data-theme="apple"] .day.today .num::before { background: var(--today-circle-bg); }
+    #diary-mock[data-theme="apple"] .day.today .num { color: var(--today-circle-ink); }
     #diary-mock[data-theme="apple"] .day.today::after,
-    #diary-mock[data-theme="apple"] .day.today .num::after { color: #0071e3; }
+    #diary-mock[data-theme="apple"] .day.today .num::after { color: var(--today-text); }
     #diary-mock[data-theme="apple"] .quick-add {
       background: rgba(255,255,255,.56); border-color: #c7c7cc; color: #515154;
       backdrop-filter: blur(12px);
@@ -471,15 +504,26 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
     #diary-mock[data-theme="cyber"] .day.hit:hover {
       box-shadow: inset 0 0 0 2.5px var(--hit), 0 0 14px color-mix(in srgb, var(--gold) 40%, transparent);
     }
+    #diary-mock[data-theme="cool"] .day.today,
+    #diary-mock[data-theme="cyber"] .day.today {
+      --today-bg: linear-gradient(160deg, #22c7f2 0%, #3f8cff 58%, #7867f5 100%);
+      --today-border: #f2fbff;
+      --today-shadow: 0 6px 16px rgba(34, 180, 238, .38), 0 0 0 1px rgba(125, 211, 252, .35);
+      --today-text: #051321;
+      --today-soft: #061321;
+      --today-term: #043042;
+      --today-festival: #581845;
+      --today-other: #073b2b;
+      --today-circle-bg: #061321;
+      --today-circle-ink: #7ee7ff;
+      --today-circle-shadow: inset 0 0 0 1px rgba(126, 231, 255, .45), 0 2px 6px rgba(4, 20, 38, .40);
+      --today-dot-ring: rgba(255, 255, 255, .92);
+      box-shadow: inset 0 0 0 1.5px var(--today-border), var(--today-shadow);
+      animation: none;
+    }
     #diary-mock[data-theme="cool"] .day.today:hover,
     #diary-mock[data-theme="cyber"] .day.today:hover {
-      box-shadow: inset 0 0 0 1.5px var(--gold), 0 0 14px color-mix(in srgb, var(--gold) 60%, transparent);
-    }
-    #diary-mock[data-theme="cool"] .day.today,
-    #diary-mock[data-theme="cyber"] .day.today { animation: todayPulse 3s ease-in-out infinite; }
-    @keyframes todayPulse {
-      0%, 100% { box-shadow: inset 0 0 0 1.5px var(--gold), 0 0 6px color-mix(in srgb, var(--gold) 40%, transparent); }
-      50% { box-shadow: inset 0 0 0 1.5px var(--gold), 0 0 15px color-mix(in srgb, var(--gold) 75%, transparent); }
+      box-shadow: inset 0 0 0 1.5px var(--today-border), var(--today-shadow);
     }
     #diary-mock[data-theme="cool"] .day .dots i,
     #diary-mock[data-theme="cyber"] .day .dots i {
@@ -726,34 +770,59 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
     #diary-mock .day .dots i { width: 5px; height: 5px; border-radius: 50%; display: block; }
     #diary-mock .day .dots i.sub { width: 5px; height: 5px; }
     #diary-mock .day.today {
-      background: color-mix(in srgb, var(--paper) 94%, var(--gold) 6%);
-      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 38%, transparent);
+      --today-bg: linear-gradient(160deg, #7d4a20 0%, #4b2812 100%);
+      --today-border: #ffd889;
+      --today-shadow: 0 5px 14px rgba(74, 39, 15, .32);
+      --today-text: #fff8e8;
+      --today-soft: #ffe6be;
+      --today-term: #ffe18c;
+      --today-festival: #ffb7a3;
+      --today-other: #a8efc0;
+      --today-circle-bg: #f4c45f;
+      --today-circle-ink: #2e1908;
+      --today-circle-shadow: inset 0 0 0 1px rgba(255, 248, 220, .65), 0 2px 5px rgba(42, 21, 8, .30);
+      --today-dot-ring: rgba(255, 248, 230, .85);
+      background: var(--today-bg);
+      box-shadow: inset 0 0 0 1.5px var(--today-border), var(--today-shadow);
+      color: var(--today-text);
     }
+    #diary-mock .day.today .day-topline .term { color: var(--today-term); }
+    #diary-mock .day.today .day-topline .festival { color: var(--today-festival); }
+    #diary-mock .day.today .day-topline .other { color: var(--today-other); }
+    #diary-mock .day.today .day-topline .other.rest { color: var(--today-festival); }
+    #diary-mock .day.today .day-topline .other.work { color: var(--today-other); }
+    #diary-mock .day.today .day-topline .other.tag-color { color: var(--today-other) !important; }
     #diary-mock .day.today .num {
       position: relative; z-index: 1; width: 100%; min-width: 0; height: 22px; line-height: 22px;
-      font-weight: 700; display: inline-flex; align-items: center; justify-content: center; color: #4a3215;
+      font-weight: 700; display: inline-flex; align-items: center; justify-content: center; color: var(--today-circle-ink);
     }
     #diary-mock .day.today .num::before {
       content: ''; position: absolute; z-index: -1; left: 50%; top: 50%;
       width: 20px; height: 20px; transform: translate(-50%, -50%);
-      border-radius: 50%; background: var(--gold);
+      border-radius: 50%; background: var(--today-circle-bg); box-shadow: var(--today-circle-shadow);
     }
     #diary-mock .day.today::after {
-      content: '今'; position: absolute; top: 14px; left: calc(50% - 18px); right: auto;
+      content: '今'; position: absolute; top: 14px; left: calc(50% - 20px); right: auto;
       width: 8px; height: 22px; line-height: 22px; text-align: center; z-index: 3;
-      font-size: 8px; font-weight: 700; color: var(--ink);
+      font-size: 8px; font-weight: 700; color: var(--today-text);
     }
     #diary-mock .day.today .num::after {
-      content: '天'; position: absolute; top: 0; right: calc(50% - 18px);
+      content: '天'; position: absolute; top: 0; right: calc(50% - 20px);
       width: 8px; height: 22px; line-height: 22px; text-align: center; z-index: 2;
-      font-size: 8px; font-weight: 700; color: var(--ink);
+      font-size: 8px; font-weight: 700; color: var(--today-text);
     }
+    #diary-mock .day.today .dots i {
+      box-shadow: 0 0 0 1px var(--today-dot-ring);
+      animation: none;
+    }
+    #diary-mock .day.today .day-label { color: var(--today-text); font-weight: 600; }
+    #diary-mock .day.today .mflag { color: var(--today-soft); }
     #diary-mock .day.dim { opacity: .2; }
     #diary-mock .day.hit {
       background: color-mix(in srgb, var(--hit) 16%, transparent);
       box-shadow: inset 0 0 0 2.5px var(--hit);
     }
-    #diary-mock .day.today.hit { background: transparent; }
+    #diary-mock .day.today.hit { background: var(--today-bg); }
     #diary-mock .day.selected {
       z-index: 2; transform: translateY(-1px);
       background: color-mix(in srgb, var(--gold) 28%, var(--paper)) !important;
@@ -762,7 +831,11 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         0 0 0 2px color-mix(in srgb, var(--gold) 26%, transparent) !important;
     }
     #diary-mock .day.selected .num { font-size: 17px; font-weight: 800; }
-    #diary-mock .day.today.selected .num::before { box-shadow: 0 0 0 2px var(--paper); }
+    #diary-mock .day.today.selected .num::before { box-shadow: 0 0 0 2px var(--today-border), var(--today-circle-shadow); }
+    #diary-mock .day.today.selected {
+      background: var(--today-bg) !important;
+      box-shadow: inset 0 0 0 3px var(--today-border), var(--today-shadow) !important;
+    }
     #diary-mock .cal-foot { padding: 12px 14px 10px; display: flex; justify-content: center; }
     #diary-mock .cal-foot { gap: 8px; }
     #diary-mock .app-version {
@@ -1661,7 +1734,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.4.4（Build 43）</div>
+        <div class="app-version">叨叨日记 · v1.4.5（Build 44）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
