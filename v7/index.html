@@ -1738,7 +1738,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.4.7（Build 46）</div>
+        <div class="app-version">叨叨日记 · v1.4.8（Build 47）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
@@ -2165,8 +2165,8 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         ['台北',25.0330,121.5654],['秦皇岛',39.9354,119.6005],['唐山',39.6305,118.1802],['保定',38.8740,115.4646],
         ['廊坊',39.5380,116.6836]
       ].map(([name, lat, lon]) => ({ name, lat, lon }));
-      let deviceCityCache = '';
-      let deviceCityRequest = null;
+      let devicePlaceCache = null;
+      let devicePlaceRequest = null;
       function cityFromText(text) {
         const value = String(text || '').replace(/\s+/g, '');
         if (!value) return '';
@@ -2199,21 +2199,73 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         });
         return best && best.distance <= 140 ? best.name : '';
       }
-      function requestDeviceCity() {
-        if (deviceCityCache) return Promise.resolve(deviceCityCache);
-        if (deviceCityRequest) return deviceCityRequest;
-        if (!navigator.geolocation) return Promise.resolve('');
-        deviceCityRequest = new Promise(resolve => {
+      function fetchJsonWithTimeout(url, timeout = 8000) {
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = setTimeout(() => { if (controller) controller.abort(); }, timeout);
+        return fetch(url, { cache: 'no-store', signal: controller ? controller.signal : undefined })
+          .then(response => {
+            if (!response.ok) throw new Error('request failed');
+            return response.json();
+          })
+          .finally(() => clearTimeout(timer));
+      }
+      function gpsPlace() {
+        if (!navigator.geolocation) return Promise.resolve(null);
+        return new Promise(resolve => {
           navigator.geolocation.getCurrentPosition(
             position => {
-              deviceCityCache = nearestCity(position.coords.latitude, position.coords.longitude);
-              resolve(deviceCityCache);
+              const lat = Number(position.coords.latitude);
+              const lon = Number(position.coords.longitude);
+              resolve(Number.isFinite(lat) && Number.isFinite(lon)
+                ? { city: nearestCity(lat, lon), lat, lon, source: 'gps' }
+                : null);
             },
-            () => resolve(''),
+            () => resolve(null),
             { enableHighAccuracy: false, timeout: 6000, maximumAge: 600000 }
           );
-        }).finally(() => { deviceCityRequest = null; });
-        return deviceCityRequest;
+        });
+      }
+      async function ipPlace() {
+        const services = [
+          ['https://freeipapi.com/api/json', data => data && { lat: data.latitude, lon: data.longitude, city: data.cityName }],
+          ['https://ipapi.is/json/', data => data && { lat: data.lat, lon: data.lon, city: data.city }],
+          ['https://api.ip.sb/geoip', data => data && { lat: data.latitude, lon: data.longitude, city: data.city }],
+          ['https://ipinfo.io/json', data => {
+            const parts = String(data && data.loc || '').split(',');
+            return data && { lat: parts[0], lon: parts[1], city: data.city };
+          }]
+        ];
+        for (const [url, pick] of services) {
+          try {
+            const data = pick(await fetchJsonWithTimeout(url, 5000));
+            const lat = Number(data && data.lat);
+            const lon = Number(data && data.lon);
+            if (Number.isFinite(lat) && Number.isFinite(lon)) {
+              const city = nearestCity(lat, lon) || String(data.city || '').trim();
+              return { city, lat, lon, source: 'ip' };
+            }
+          } catch (_) {}
+        }
+        return null;
+      }
+      function requestDevicePlace() {
+        if (devicePlaceCache) return Promise.resolve(devicePlaceCache);
+        if (devicePlaceRequest) return devicePlaceRequest;
+        const gpsTask = gpsPlace().catch(() => null);
+        const ipTask = ipPlace().catch(() => null);
+        devicePlaceRequest = (async () => {
+          const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+          const gpsOrWait = gpsTask.then(place => place || new Promise(() => {}));
+          let place = await Promise.race([gpsOrWait, wait(1800).then(() => ipTask)]);
+          if (!place) place = await ipTask || await gpsTask;
+          if (place && !place.city) {
+            const fallback = await ipTask;
+            if (fallback && fallback.city) place = { ...place, city: fallback.city };
+          }
+          if (place && place.city) devicePlaceCache = place;
+          return place;
+        })().finally(() => { devicePlaceRequest = null; });
+        return devicePlaceRequest;
       }
       function entryTextValue(e) {
         if (!e) return '';
@@ -2229,9 +2281,13 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         if (found) {
           e.loc = found;
           e.locSource = 'text';
+          delete e.locLat;
+          delete e.locLon;
         } else if (e.locSource === 'text' || (!e.locSource && (e.loc === '上海' || e.loc === '导入'))) {
           e.loc = '';
           e.locSource = '';
+          delete e.locLat;
+          delete e.locLon;
         }
         if (e.loc !== previousLoc || e.locSource !== previousSource) scheduleSave();
         return e.loc || '';
@@ -2254,11 +2310,13 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       function requestEntryFallbackLocation(key) {
         const e = entry(key);
         if (e.sample || e.locSource === 'manual' || key !== todayKey) return;
-        requestDeviceCity().then(city => {
+        requestDevicePlace().then(place => {
           const current = entry(key);
-          if (!city || current.locSource === 'manual') return;
-          current.loc = city;
+          if (!place || !Number.isFinite(place.lat) || !Number.isFinite(place.lon) || current.locSource === 'manual') return;
+          current.loc = place.city || current.loc || '当前位置';
           current.locSource = 'device';
+          current.locLat = place.lat;
+          current.locLon = place.lon;
           saveEntries(false);
           requestEntryWeather(key);
           if (state.screen === 'diary' && state.activeDate === key) updateDiaryMeta(key);
@@ -2274,37 +2332,77 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         95: '雷雨', 96: '雷暴冰雹', 99: '雷暴冰雹'
       };
       const weatherRequests = {};
-      function requestEntryWeather(key) {
-        const e = entry(key);
-        if (!e || e.sample || !e.loc || key !== todayKey || (e.wx && !e.wxLoc)) return;
-        const city = LOCATION_CITIES.find(item => item.name === e.loc);
-        if (!city) return;
-        const fresh = e.wxLoc === e.loc && e.wxFetchedAt && Date.now() - e.wxFetchedAt < 30 * 60 * 1000;
-        if (fresh || weatherRequests[key]) return;
+      function wttrWeatherText(code) {
+        const n = Number(code);
+        if (n === 113) return '晴';
+        if (n === 116) return '多云';
+        if (n === 119 || n === 122) return '阴';
+        if ([143, 248, 260].includes(n)) return '雾';
+        if ([200, 386, 389, 392, 395].includes(n)) return '雷雨';
+        if ([179, 182, 185, 227, 230, 317, 320, 323, 326, 329, 332, 335, 338, 350, 368, 371].includes(n)) return '雪';
+        if ([176, 263, 266, 281, 284, 293, 296, 299, 353, 356].includes(n)) return '小雨';
+        if ([302, 305, 308, 359, 362].includes(n)) return '中到大雨';
+        if ([311, 314, 365, 374, 377].includes(n)) return '冻雨';
+        return '天气';
+      }
+      async function fetchOpenMeteoWeather(lat, lon) {
         const params = new URLSearchParams({
-          latitude: city.lat,
-          longitude: city.lon,
+          latitude: lat,
+          longitude: lon,
           current: 'temperature_2m,weather_code',
           timezone: 'auto',
           forecast_days: '1'
         });
-        weatherRequests[key] = fetch('https://api.open-meteo.com/v1/forecast?' + params.toString(), { cache: 'no-store' })
-          .then(response => {
-            if (!response.ok) throw new Error('weather request failed');
-            return response.json();
-          })
-          .then(data => {
-            const current = data && data.current;
-            if (!current || !Number.isFinite(Number(current.temperature_2m))) return;
+        const data = await fetchJsonWithTimeout('https://api.open-meteo.com/v1/forecast?' + params.toString(), 9000);
+        const current = data && data.current;
+        if (!current || !Number.isFinite(Number(current.temperature_2m))) return '';
+        return (WEATHER_CODES[current.weather_code] || '天气') + ' ' + Math.round(Number(current.temperature_2m)) + '°C';
+      }
+      async function fetchWttrWeather(lat, lon) {
+        const url = 'https://wttr.in/' + encodeURIComponent(lat.toFixed(4) + ',' + lon.toFixed(4)) + '?format=j1';
+        const data = await fetchJsonWithTimeout(url, 9000);
+        const current = data && data.current_condition && data.current_condition[0];
+        if (!current || !Number.isFinite(Number(current.temp_C))) return '';
+        return wttrWeatherText(current.weatherCode) + ' ' + Math.round(Number(current.temp_C)) + '°C';
+      }
+      function requestEntryWeather(key) {
+        const e = entry(key);
+        if (!e || e.sample || key !== todayKey) return;
+        const city = LOCATION_CITIES.find(item => item.name === e.loc);
+        const hasCoords = e.locLat !== undefined && e.locLat !== null && e.locLon !== undefined && e.locLon !== null &&
+          Number.isFinite(Number(e.locLat)) && Number.isFinite(Number(e.locLon));
+        if (!city && !hasCoords) return;
+        const lat = hasCoords ? Number(e.locLat) : city.lat;
+        const lon = hasCoords ? Number(e.locLon) : city.lon;
+        const placeKey = (e.loc || '') + '@' + Number(lat).toFixed(4) + ',' + Number(lon).toFixed(4);
+        const fresh = e.wxPlace === placeKey && e.wxFetchedAt && Date.now() - e.wxFetchedAt < 30 * 60 * 1000;
+        if (fresh || weatherRequests[key]) return;
+        weatherRequests[key] = (async () => {
+          let weatherText = '';
+          try { weatherText = await fetchOpenMeteoWeather(lat, lon); } catch (_) {}
+          if (!weatherText) {
+            try { weatherText = await fetchWttrWeather(lat, lon); } catch (_) {}
+          }
+          if (weatherText) {
             const currentEntry = entry(key);
-            currentEntry.wx = (WEATHER_CODES[current.weather_code] || '天气') + ' ' + Math.round(current.temperature_2m) + '°C';
+            const currentHasCoords = currentEntry.locLat !== undefined && currentEntry.locLat !== null &&
+              currentEntry.locLon !== undefined && currentEntry.locLon !== null &&
+              Number.isFinite(Number(currentEntry.locLat)) && Number.isFinite(Number(currentEntry.locLon));
+            const currentPlaceKey = currentHasCoords
+              ? (currentEntry.loc || '') + '@' + Number(currentEntry.locLat).toFixed(4) + ',' + Number(currentEntry.locLon).toFixed(4)
+              : placeKey;
+            if (currentPlaceKey !== placeKey) {
+              setTimeout(() => requestEntryWeather(key), 0);
+              return;
+            }
+            currentEntry.wx = weatherText;
             currentEntry.wxFetchedAt = Date.now();
             currentEntry.wxLoc = currentEntry.loc;
+            currentEntry.wxPlace = placeKey;
             saveEntries(false);
             if (state.screen === 'diary' && state.activeDate === key) updateDiaryMeta(key);
-          })
-          .catch(() => {})
-          .finally(() => { delete weatherRequests[key]; });
+          }
+        })().catch(() => {}).finally(() => { delete weatherRequests[key]; });
       }
       function birthdaysForDate(key) {
         if (!BIRTHDAYS.length || !window.Solar) return [];
