@@ -1734,7 +1734,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.4.5（Build 44）</div>
+        <div class="app-version">叨叨日记 · v1.4.6（Build 45）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
@@ -5003,7 +5003,9 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         }
       });
       if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-        navigator.serviceWorker.register(new URL('./sw.js', location.href)).catch(err => console.error('Service Worker 注册失败', err));
+        navigator.serviceWorker.register(new URL('./sw.js', location.href), { updateViaCache: 'none' })
+          .then(registration => registration.update())
+          .catch(err => console.error('Service Worker 注册失败', err));
       }
       setTimeout(() => {
         const hb = $('#hintBubble');

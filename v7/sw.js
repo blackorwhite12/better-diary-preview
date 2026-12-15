@@ -1,4 +1,4 @@
-const CACHE_NAME = 'better-diary-v62';
+const CACHE_NAME = 'better-diary-v63';
 const APP_SHELL = [
   './index.html',
   './manifest.webmanifest',
@@ -25,6 +25,10 @@ self.addEventListener('activate', event => {
     caches.keys()
       .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
+      .then(() => self.clients.matchAll({ type: 'window' }))
+      .then(clients => Promise.all(clients.map(client =>
+        Promise.resolve().then(() => client.navigate(client.url)).catch(() => null)
+      )))
   );
 });
 
@@ -32,7 +36,7 @@ self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request)
+      fetch(event.request, { cache: 'no-store' })
         .then(response => {
           const copy = response.clone();
           caches.open(CACHE_NAME).then(cache => cache.put('./index.html', copy));
