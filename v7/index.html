@@ -1400,6 +1400,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       100% { transform: scale(1) rotate(-6deg); opacity: .85; }
     }
     #diary-mock .meta { font-size: 11px; color: var(--ink-soft); line-height: 28px; padding-bottom: 0; border-bottom: 1px solid var(--line); margin-bottom: 0; }
+    #diary-mock .meta .meta-wx { color: color-mix(in srgb, var(--ink) 82%, var(--gold)); font-weight: 650; }
     #diary-mock .content { font-size: 14px; line-height: 28px; text-indent: 2em; }
     #diary-mock .content:focus, #diary-mock .polish .col p:focus { outline: none; }
     #diary-mock .content { cursor: text; }
@@ -1652,6 +1653,14 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
     #diary-mock .sheet .s-head { padding-right: 32px; }
     #diary-mock .sheet .s-head .dot { width: 11px; height: 11px; border-radius: 50%; }
     #diary-mock .sheet .s-meta { font-size: 11px; color: var(--ink-soft); margin: 3px 0 8px; }
+    #diary-mock .sheet .s-weather {
+      display: inline-flex; align-items: center; gap: 5px; margin: 6px 0 7px; padding: 4px 10px;
+      border-radius: 999px; font-size: 12px; line-height: 1.3; font-weight: 650; color: var(--ink);
+      background: color-mix(in srgb, var(--gold) 15%, var(--paper-deep));
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 28%, transparent);
+    }
+    #diary-mock .sheet .s-weather[hidden] { display: none; }
+    #diary-mock .sheet .s-weather.pending { color: var(--ink-soft); font-weight: 500; }
     #diary-mock .s-highlight-row {
       display: flex; align-items: center; gap: 8px; margin: 8px 0; padding: 7px 9px;
       border-radius: 12px; background: color-mix(in srgb, var(--gold) 10%, var(--paper-deep));
@@ -1738,7 +1747,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.5.0（Build 49）</div>
+        <div class="app-version">叨叨日记 · v1.5.1（Build 50）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
@@ -1795,6 +1804,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       <div class="sheet" id="sheet">
         <button type="button" class="s-close" id="sheetClose" aria-label="关闭">×</button>
         <div class="s-head"><span class="dot" id="sDot"></span><span id="sDate"></span></div>
+        <div class="s-weather" id="sWeather" hidden></div>
         <div class="s-meta" id="sMeta"></div>
         <div class="s-highlight-row">
           <label for="sHighlight">AI 关键事</label>
@@ -2316,13 +2326,29 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         }
         return true;
       }
-      function metaTextForEntry(key, e, includeVisibility) {
-        const parts = [];
+      function weatherInfoForEntry(key, e) {
         const dailyWeather = DAILY_WEATHER[key];
-        const wxText = e.wx || (dailyWeather ? dailyWeather.text : '');
-        const locText = e.loc || (dailyWeather ? dailyWeather.loc : '');
-        if (wxText) parts.push(wxText);
-        if (locText) parts.push(locText);
+        const entryWx = String(e.wx || '').trim();
+        const hasEntryWeather = entryWx && !/^(旧日记|导入|未知|天气)$/.test(entryWx);
+        if (hasEntryWeather) return { wx: entryWx, loc: e.loc || (dailyWeather && dailyWeather.loc) || '' };
+        if (dailyWeather) return { wx: dailyWeather.text || '', loc: dailyWeather.loc || e.loc || '' };
+        return { wx: '', loc: e.loc || '' };
+      }
+      function weatherStatusText(key) {
+        if (dailyWeatherStatus === 'loading' && key === todayKey && !DAILY_WEATHER[key]) return '天气查询中…';
+        return '';
+      }
+      function metaTextForEntry(key, e, includeVisibility, includeWeather = true) {
+        const parts = [];
+        const weather = weatherInfoForEntry(key, e);
+        const statusText = weatherStatusText(key);
+        if (includeWeather) {
+          if (weather.wx) parts.push(weather.wx);
+          else if (statusText) parts.push(statusText);
+          if (weather.loc) parts.push(weather.loc);
+        } else if (!weather.wx && weather.loc) {
+          parts.push(weather.loc);
+        }
         if (includeVisibility) parts.push(visLabel(e));
         return parts.join(' · ');
       }
@@ -2331,8 +2357,17 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         const time = e.segments && e.segments.length && e.segments[0].time
           ? ' <span class="start-time">' + esc(e.segments[0].time) + '</span>'
           : '';
-        const details = metaTextForEntry(key, e, false);
-        $('#metaLine').innerHTML = fullDateOf(key) + ' ' + e.wd + (details ? ' · ' + esc(details) : '') + time;
+        const weather = weatherInfoForEntry(key, e);
+        const statusText = weatherStatusText(key);
+        let details = '';
+        if (weather.wx) {
+          details = '<span class="meta-wx">' + esc(weather.wx + (weather.loc ? ' · ' + weather.loc : '')) + '</span>';
+        } else if (statusText) {
+          details = '<span class="meta-wx">' + esc(statusText) + '</span>';
+        } else if (weather.loc) {
+          details = esc(weather.loc);
+        }
+        $('#metaLine').innerHTML = fullDateOf(key) + ' ' + e.wd + (details ? ' · ' + details : '') + time;
       }
       function requestEntryFallbackLocation(key) {
         const e = entry(key);
@@ -2360,6 +2395,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       };
       const weatherRequests = {};
       let dailyWeatherRequest = null;
+      let dailyWeatherStatus = 'idle';
       function weatherPhase(code) {
         const n = Number(code);
         if (n <= 1) return '晴';
@@ -2533,20 +2569,32 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           keys.push(dateKeyOf(d.getFullYear(), d.getMonth(), d.getDate()));
         }
         const missing = keys.filter(key => !DAILY_WEATHER[key] || DAILY_WEATHER[key].provisional);
-        if (!missing.length) return Promise.resolve();
+        if (!missing.length) { dailyWeatherStatus = 'done'; return Promise.resolve(); }
+        dailyWeatherStatus = 'loading';
+        if (state.sheetDate) renderSheetWeather(state.sheetDate);
+        if (state.screen === 'diary' && state.activeDate) updateDiaryMeta(state.activeDate);
         dailyWeatherRequest = (async () => {
           const place = await requestDevicePlace();
-          if (!place || !Number.isFinite(place.lat) || !Number.isFinite(place.lon)) return;
+          if (!place || !Number.isFinite(place.lat) || !Number.isFinite(place.lon)) {
+            dailyWeatherStatus = 'error';
+            return;
+          }
           const records = await fetchDailyWeatherRecords(place.lat, place.lon, missing);
           const loc = place.city || '当前位置';
           Object.entries(records || {}).forEach(([key, record]) => {
             DAILY_WEATHER[key] = { ...record, loc };
           });
           if (Object.keys(records || {}).length) {
+            dailyWeatherStatus = 'done';
             saveDailyWeather();
-            if (state.screen === 'diary' && state.activeDate && !entry(state.activeDate).wx) updateDiaryMeta(state.activeDate);
+          } else {
+            dailyWeatherStatus = 'error';
           }
-        })().catch(() => {}).finally(() => { dailyWeatherRequest = null; });
+        })().catch(() => { dailyWeatherStatus = 'error'; }).finally(() => {
+          dailyWeatherRequest = null;
+          if (state.sheetDate) renderSheetWeather(state.sheetDate);
+          if (state.screen === 'diary' && state.activeDate) updateDiaryMeta(state.activeDate);
+        });
         return dailyWeatherRequest;
       }
       function requestEntryWeather(key) {
@@ -2596,6 +2644,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
             currentEntry.wxPlace = placeKey;
             saveEntries(false);
             if (state.screen === 'diary' && state.activeDate === key) updateDiaryMeta(key);
+            if (state.sheetDate === key) renderSheetWeather(key);
           }
         })().catch(() => {}).finally(() => { delete weatherRequests[key]; });
       }
@@ -3018,7 +3067,8 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         $('#sDot').hidden = !e.main;
         $('#sDot').style.background = e.main ? dimOf[projectDimKey(e.main)].color : 'transparent';
         $('#sDate').textContent = monthDayOf(key) + ' · ' + e.wd;
-        const metaText = metaTextForEntry(key, e, true);
+        renderSheetWeather(key);
+        const metaText = metaTextForEntry(key, e, true, false);
         $('#sMeta').textContent = (observance.full.length ? observance.full.join(' · ') + ' · ' : '') + metaText;
         $('#sHighlight').value = extractDayHighlight(e, key);
         renderSheetTags(key);
@@ -3049,6 +3099,26 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         state.sheetDate = key;
         markCalendarSelection(key);
         icons();
+      }
+
+      function renderSheetWeather(key) {
+        const box = $('#sWeather');
+        if (!box) return;
+        const weather = weatherInfoForEntry(key, entry(key));
+        const statusText = weatherStatusText(key);
+        if (weather.wx) {
+          box.textContent = '天气 · ' + weather.wx + (weather.loc ? ' · ' + weather.loc : '');
+          box.hidden = false;
+          box.classList.remove('pending');
+        } else if (statusText) {
+          box.textContent = statusText;
+          box.hidden = false;
+          box.classList.add('pending');
+        } else {
+          box.textContent = '';
+          box.hidden = true;
+          box.classList.remove('pending');
+        }
       }
 
       function closeSheet() {
