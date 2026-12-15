@@ -117,7 +117,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       box-shadow: inset 0 0 0 1.5px #d7aa58;
     }
     #diary-mock[data-theme="warm"] .day.has::before {
-      content: '✦'; position: absolute; right: 4px; bottom: 3px;
+      content: '✦'; position: absolute; left: 4px; bottom: 3px;
       font-size: 8px; line-height: 1; color: #d2a352; opacity: .45;
     }
     #diary-mock[data-theme="warm"] .day-label { color: #695138; }
@@ -224,7 +224,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       box-shadow: inset 0 0 0 1.5px #708b5f;
     }
     #diary-mock[data-theme="botanical"] .day.has:not(.today)::before {
-      content: '❧'; position: absolute; right: 4px; bottom: 3px;
+      content: '❧'; position: absolute; left: 4px; bottom: 3px;
       font-family: "Songti SC", serif; font-size: 8px; line-height: 1;
       color: #7d976a; opacity: .4;
     }
@@ -234,7 +234,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
     }
     #diary-mock[data-theme="botanical"] .day.today .num::before { background: #cdb077; }
     #diary-mock[data-theme="botanical"] .day-label {
-      color: #324e39; letter-spacing: .08em;
+      color: #324e39; letter-spacing: .02em;
     }
     #diary-mock[data-theme="botanical"] .day-topline .term { color: #7b896c; }
     #diary-mock[data-theme="botanical"] .day-topline .festival { color: #a05e4b; }
@@ -412,7 +412,8 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
     }
     #diary-mock[data-theme="apple"] .day.today .num::before { background: #0071e3; }
     #diary-mock[data-theme="apple"] .day.today .num { color: #fff; }
-    #diary-mock[data-theme="apple"] .day.today::after { color: #0071e3; }
+    #diary-mock[data-theme="apple"] .day.today::after,
+    #diary-mock[data-theme="apple"] .day.today .num::after { color: #0071e3; }
     #diary-mock[data-theme="apple"] .quick-add {
       background: rgba(255,255,255,.56); border-color: #c7c7cc; color: #515154;
       backdrop-filter: blur(12px);
@@ -682,7 +683,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       background: color-mix(in srgb, var(--paper) 88%, #fff);
       box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 62%, transparent);
       display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0;
-      min-height: 0; padding: 5px 1px 3px; color: var(--ink); transition: transform .12s ease, background .2s;
+      min-height: 0; padding: 4px 1px 3px; color: var(--ink); transition: transform .12s ease, background .2s;
     }
     #diary-mock .day.outside { background: transparent; box-shadow: none; pointer-events: none; }
     #diary-mock .day.has { background: color-mix(in srgb, var(--paper) 94%, var(--gold) 6%); }
@@ -692,54 +693,60 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
     }
     #diary-mock .day:active { transform: scale(.92); }
     #diary-mock .day-topline {
-      width: 100%; height: 11px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-      align-items: center; column-gap: 1px; padding: 0 2px; box-sizing: border-box;
+      width: 100%; height: 10px; display: flex; align-items: center; justify-content: center;
+      gap: 2px; padding: 0; box-sizing: border-box;
     }
     #diary-mock .day-topline span {
-      min-width: 0; overflow: hidden; white-space: nowrap; text-align: center;
-      font-size: 8px; line-height: 11px; font-weight: 500;
+      flex: 0 0 auto; min-width: 0; overflow: visible; white-space: nowrap; text-align: center;
+      font-size: 8px; line-height: 10px; font-weight: 500; letter-spacing: 0;
     }
     #diary-mock .day-topline .term { color: light-dark(#9b7434, #d5b86d); }
     #diary-mock .day-topline .festival { color: light-dark(#a8442e, #e0937c); }
     #diary-mock .day-topline .other { color: light-dark(#5c708c, #9eb6d4); }
     #diary-mock .day-topline .other.rest { color: light-dark(#a8442e, #e0937c); }
-    #diary-mock .day-topline .empty { visibility: hidden; }
+    #diary-mock .day-topline .empty { display: none; }
+    #diary-mock .day-topline.count-3 { gap: 1px; }
+    #diary-mock .day-topline.count-3 span { font-size: 6px; font-weight: 700; letter-spacing: -.34px; }
     #diary-mock .day .num {
-      height: 20px; font-size: 16px; font-weight: 600; line-height: 20px;
+      height: 22px; font-size: 16px; font-weight: 600; line-height: 22px;
       font-variant-numeric: tabular-nums; letter-spacing: -.01em;
     }
     #diary-mock .day .day-label {
-      width: 100%; height: 42px; overflow: hidden; padding: 0 1px; box-sizing: border-box;
+      width: 100%; height: 36px; overflow: hidden; padding: 0; box-sizing: border-box;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      font-size: 12px; line-height: 14px; font-weight: 500; white-space: nowrap;
-      color: color-mix(in srgb, var(--ink) 86%, var(--gold)); letter-spacing: .08em;
+      font-size: 11px; line-height: 12px; font-weight: 500; white-space: nowrap;
+      color: color-mix(in srgb, var(--ink) 86%, var(--gold)); letter-spacing: .02em;
     }
     #diary-mock .day .day-label span { display: block; }
     #diary-mock .day .empty { visibility: hidden; }
     #diary-mock .day .dots {
-      display: flex; flex-direction: row; gap: 3px; height: 8px;
+      display: flex; flex-direction: row; gap: 2px; height: 6px;
       align-items: center; justify-content: center; margin: 0;
     }
-    #diary-mock .grid.seven .day .dots, #diary-mock .grid.filtering .day .dots { height: 8px; }
     #diary-mock .day .dots i { width: 5px; height: 5px; border-radius: 50%; display: block; }
     #diary-mock .day .dots i.sub { width: 5px; height: 5px; }
-    #diary-mock .day .more-dots { position: absolute; right: 2px; bottom: 1px; font-size: 6px; font-weight: 600; color: var(--ink-soft); }
     #diary-mock .day.today {
       background: color-mix(in srgb, var(--paper) 94%, var(--gold) 6%);
       box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 38%, transparent);
     }
     #diary-mock .day.today .num {
-      position: relative; z-index: 1; min-width: 34px; height: 20px;
-      display: inline-flex; align-items: center; justify-content: center; color: #4a3215;
+      position: relative; z-index: 1; width: 100%; min-width: 0; height: 22px; line-height: 22px;
+      font-weight: 700; display: inline-flex; align-items: center; justify-content: center; color: #4a3215;
     }
     #diary-mock .day.today .num::before {
       content: ''; position: absolute; z-index: -1; left: 50%; top: 50%;
-      width: 26px; height: 26px; transform: translate(-50%, -50%);
+      width: 20px; height: 20px; transform: translate(-50%, -50%);
       border-radius: 50%; background: var(--gold);
     }
     #diary-mock .day.today::after {
-      content: '今'; position: absolute; top: 15px; right: calc(50% - 26px);
-      font-size: 7px; font-weight: 600; color: #4a3215;
+      content: '今'; position: absolute; top: 14px; left: calc(50% - 18px); right: auto;
+      width: 8px; height: 22px; line-height: 22px; text-align: center; z-index: 3;
+      font-size: 8px; font-weight: 700; color: var(--ink);
+    }
+    #diary-mock .day.today .num::after {
+      content: '天'; position: absolute; top: 0; right: calc(50% - 18px);
+      width: 8px; height: 22px; line-height: 22px; text-align: center; z-index: 2;
+      font-size: 8px; font-weight: 700; color: var(--ink);
     }
     #diary-mock .day.dim { opacity: .2; }
     #diary-mock .day.hit {
@@ -1377,8 +1384,11 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
     #diary-mock .video-card .v-title { font-size: 12px; font-weight: 600; }
     #diary-mock .video-card .v-link { font-size: 10px; color: var(--ink-soft); }
     #diary-mock .media-note { font-size: 10px; color: var(--ink-soft); }
-    #diary-mock .mflag { display: inline-flex; color: var(--ink-soft); position: absolute; top: 2px; right: 3px; }
-    #diary-mock .mflag svg { width: 8px; height: 8px; }
+    #diary-mock .mflag {
+      display: inline-flex; position: absolute; right: 4px; bottom: 4px; width: 8px; height: 8px;
+      color: color-mix(in srgb, var(--ink-soft) 80%, var(--ink));
+    }
+    #diary-mock .mflag svg { width: 8px; height: 8px; display: block; }
     #diary-mock .s-media { display: flex; gap: 12px; font-size: 11px; color: var(--ink-soft); margin-bottom: 8px; }
     #diary-mock .s-media i { width: 12px; height: 12px; }
     #photoView {
@@ -1614,6 +1624,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       }
       #diary-mock .statusbar, #diary-mock .soundlab { display: none !important; }
       #diary-mock .screen { padding-top: max(14px, env(safe-area-inset-top)); }
+      #diary-mock .day-topline.count-3 span { font-size: 7px; letter-spacing: -.2px; }
       #diary-mock .cal-foot { padding: 12px 14px 4px; }
       #diary-mock .app-version { padding-bottom: max(5px, env(safe-area-inset-bottom)); }
       #diary-mock .quick-add { padding: 10px 18px; font-size: 14px; font-weight: 600; color: var(--ink); }
@@ -1650,7 +1661,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.4.3（Build 42）</div>
+        <div class="app-version">叨叨日记 · v1.4.4（Build 43）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
@@ -2509,10 +2520,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         const monthPrefix = year + '-' + pad2(month + 1) + '-';
         const monthKeys = Object.keys(DAYS).filter(k => k.indexOf(monthPrefix) === 0);
         const rowCount = Math.ceil((offset + daysInMonth) / 7);
-        const gridH = grid.clientHeight || (rowCount >= 6 ? 430 : 480);
-        const rowH = gridH / rowCount;
-        const maxDots = rowH >= 62 ? 7 : 5;
-        grid.classList.toggle('seven', maxDots === 7);
+        const maxDots = 5;
         for (let i = 0; i < offset; i++) grid.appendChild(el('span', 'day outside', '<span class="num"></span>'));
         for (let d = 1; d <= daysInMonth; d++) {
           const key = dateKeyOf(year, month, d);
@@ -2538,6 +2546,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           topline.appendChild(termSlot);
           topline.appendChild(festivalSlot);
           topline.appendChild(otherSlot);
+          if ([slots.term, slots.festival, displayedOther].filter(Boolean).length === 3) topline.classList.add('count-3');
           b.appendChild(topline);
           b.appendChild(el('span', 'num', String(d)));
           if (slots.term || slots.festival || displayedOther) {
@@ -2559,10 +2568,9 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
             const mk = c => { const i = el('i', ''); i.style.background = dimOf[c].color; return i; };
             const dotKeys = calendarColorKeys(e);
             dotKeys.sort((a, b) => (dimOf[a].tone === 'warm' ? 0 : 1) - (dimOf[b].tone === 'warm' ? 0 : 1));
-            const visible = (state.filter || state.tagFilter) ? dotKeys : dotKeys.slice(0, maxDots);
+            const visible = dotKeys.slice(0, maxDots);
             visible.forEach(c => dots.appendChild(mk(c)));
             b.appendChild(dots);
-            if (!state.filter && !state.tagFilter && dotKeys.length > maxDots) b.appendChild(el('span', 'more-dots', '+' + (dotKeys.length - maxDots)));
             if (e.media && e.media.photos && e.media.photos.length) {
               const flag = el('span', 'mflag', '');
               if (options.preview) {
