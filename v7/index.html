@@ -1738,7 +1738,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.4.9（Build 48）</div>
+        <div class="app-version">叨叨日记 · v1.5.0（Build 49）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
@@ -2481,10 +2481,10 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           daily: 'temperature_2m_max,temperature_2m_min',
           hourly: 'temperature_2m,weather_code',
           timezone: 'auto',
-          past_days: '7',
+          past_days: '92',
           forecast_days: '1'
         });
-        const data = await fetchJsonWithTimeout('https://api.open-meteo.com/v1/forecast?' + params.toString(), 12000);
+        const data = await fetchJsonWithTimeout('https://api.open-meteo.com/v1/forecast?' + params.toString(), 20000);
         const daily = data && data.daily || {};
         const hourly = data && data.hourly || {};
         const records = {};
@@ -2528,7 +2528,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         if (dailyWeatherRequest) return dailyWeatherRequest;
         const now = new Date();
         const keys = [];
-        for (let offset = 0; offset <= 7; offset += 1) {
+        for (let offset = 0; offset <= 92; offset += 1) {
           const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
           keys.push(dateKeyOf(d.getFullYear(), d.getMonth(), d.getDate()));
         }
