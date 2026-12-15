@@ -1351,6 +1351,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       display: flex; align-items: center; justify-content: center; font-size: 24px;
       box-shadow: inset 0 0 0 1px rgba(120, 100, 70, .28);
     }
+    #diary-mock .thumb img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; display: block; }
     #diary-mock .upload-slot {
       width: 58px; height: 58px; border-radius: 12px; flex: 0 0 auto;
       border: 1.5px dashed var(--line); background: transparent; color: var(--ink-soft);
@@ -1392,13 +1393,19 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
     }
     #diary-mock .pv-prev { left: 12px; }
     #diary-mock .pv-next { right: 12px; }
-    #diary-mock .pv-img { height: 190px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 64px; }
+    #diary-mock .pv-img { height: 190px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 64px; overflow: hidden; color: var(--ink-soft); }
+    #diary-mock .pv-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
     #diary-mock .pv-title { font-size: 13px; font-weight: 600; margin-top: 10px; }
     #diary-mock .pv-count { font-size: 10px; color: var(--ink-soft); margin-top: 4px; }
     #diary-mock .pv-note { font-size: 10px; color: var(--ink-soft); margin-top: 4px; line-height: 1.5; white-space: pre-line; }
     #diary-mock .pv-close {
       margin-top: 10px; width: 100%; height: 38px; border: none; border-radius: 12px;
       background: var(--chip); color: var(--ink); font-size: 13px; cursor: pointer;
+    }
+    #diary-mock .pv-delete {
+      margin-top: 10px; width: 100%; height: 36px; border: none; border-radius: 12px;
+      background: color-mix(in srgb, #c45a4a 14%, transparent); color: #a84438;
+      font-size: 13px; cursor: pointer;
     }
     #diary-mock .mic-zone { padding: 6px 14px 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
     #diary-mock .mic-hint { font-size: 11px; color: var(--ink-soft); }
@@ -1568,7 +1575,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.3.7（Build 36）</div>
+        <div class="app-version">叨叨日记 · v1.3.8（Build 37）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
@@ -1605,6 +1612,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         <div class="media-sec" id="mediaSec" hidden>
           <div class="media-row" id="mediaRow"></div>
           <div class="media-note" id="mediaNote"></div>
+          <input type="file" id="photoInput" accept="image/*" multiple hidden>
         </div>
         <div class="kw-row" id="kwRow"></div>
         <div class="mic-zone" id="micZone">
@@ -1648,6 +1656,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <div class="pv-title" id="pvTitle"></div>
           <div class="pv-count" id="pvCount"></div>
           <div class="pv-note" id="pvNote"></div>
+          <button type="button" class="pv-delete" id="pvDelete">删除照片</button>
           <button type="button" class="pv-close" id="pvClose">关闭</button>
         </div>
         <button type="button" class="pv-nav pv-next" id="pvNext" aria-label="下一张"><i data-lucide="chevron-right"></i></button>
@@ -2718,20 +2727,31 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         const photos = md.photos || [];
         const row = $('#mediaRow'); row.innerHTML = '';
         const mkThumb = (p, i) => {
-          const tb = el('button', 'thumb', p.emoji);
+          const tb = el('button', 'thumb', p.id ? '读取中…' : (p.emoji || '照片'));
           tb.type = 'button';
-          tb.style.background = p.g;
-          tb.setAttribute('aria-label', '查看原图：' + p.label);
+          if (p.g) tb.style.background = p.g;
+          tb.setAttribute('aria-label', '查看照片：' + (p.label || '照片'));
           tb.dataset.photo = i;
+          if (p.id) {
+            getPhotoRecord(p.id).then(record => {
+              if (!record || !record.dataUrl) return;
+              tb.textContent = '';
+              const image = el('img');
+              image.src = record.dataUrl;
+              image.alt = p.label || '日记照片';
+              image.loading = 'lazy';
+              tb.appendChild(image);
+            }).catch(() => { tb.textContent = '照片'; });
+          }
           return tb;
         };
         photos.slice(0, 2).forEach((p, i) => row.appendChild(mkThumb(p, i)));
         const up = el('button', 'upload-slot', '<i data-lucide="plus"></i> 上传');
         up.type = 'button';
         up.setAttribute('aria-label', '上传照片');
-        row.appendChild(up);
+        if (photos.length < 4) row.appendChild(up);
         photos.slice(2, 4).forEach((p, i) => row.appendChild(mkThumb(p, i + 2)));
-        $('#mediaNote').textContent = '最多 4 张压缩图 · 点击放大 · 原图在系统相册';
+        $('#mediaNote').textContent = '最多 4 张 · 自动压缩并只保存在本机 · 点击放大';
         renderVis();
         resetMicUI();
         icons();
@@ -2899,19 +2919,183 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         s.classList.add('show');
       }
 
+      const PHOTO_DB_NAME = 'better-diary-photos-v1';
+      const PHOTO_STORE_NAME = 'photos';
+      let photoDbPromise = null;
       let pvIndex = 0;
-      function openPhoto(i) {
+      let pvRequestToken = 0;
+
+      function getPhotoDb() {
+        if (!('indexedDB' in window)) return Promise.reject(new Error('当前环境不支持照片存储'));
+        if (photoDbPromise) return photoDbPromise;
+        photoDbPromise = new Promise((resolve, reject) => {
+          const request = indexedDB.open(PHOTO_DB_NAME, 1);
+          request.onupgradeneeded = () => {
+            if (!request.result.objectStoreNames.contains(PHOTO_STORE_NAME)) {
+              request.result.createObjectStore(PHOTO_STORE_NAME, { keyPath: 'id' });
+            }
+          };
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error || new Error('照片库打开失败'));
+        });
+        return photoDbPromise;
+      }
+
+      async function getPhotoRecord(id) {
+        const db = await getPhotoDb();
+        return new Promise((resolve, reject) => {
+          const request = db.transaction(PHOTO_STORE_NAME, 'readonly').objectStore(PHOTO_STORE_NAME).get(id);
+          request.onsuccess = () => resolve(request.result || null);
+          request.onerror = () => reject(request.error || new Error('照片读取失败'));
+        });
+      }
+
+      async function putPhotoRecord(record) {
+        const db = await getPhotoDb();
+        return new Promise((resolve, reject) => {
+          const transaction = db.transaction(PHOTO_STORE_NAME, 'readwrite');
+          transaction.objectStore(PHOTO_STORE_NAME).put(record);
+          transaction.oncomplete = () => resolve(record);
+          transaction.onerror = () => reject(transaction.error || new Error('照片保存失败'));
+        });
+      }
+
+      async function deletePhotoRecord(id) {
+        const db = await getPhotoDb();
+        return new Promise((resolve, reject) => {
+          const transaction = db.transaction(PHOTO_STORE_NAME, 'readwrite');
+          transaction.objectStore(PHOTO_STORE_NAME).delete(id);
+          transaction.oncomplete = () => resolve();
+          transaction.onerror = () => reject(transaction.error || new Error('照片删除失败'));
+        });
+      }
+
+      function loadPhotoImage(file) {
+        return new Promise((resolve, reject) => {
+          const url = URL.createObjectURL(file);
+          const image = new Image();
+          image.onload = () => { URL.revokeObjectURL(url); resolve(image); };
+          image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('无法读取这张照片')); };
+          image.src = url;
+        });
+      }
+
+      async function compressPhoto(file) {
+        const image = await loadPhotoImage(file);
+        const sourceWidth = image.naturalWidth || image.width;
+        const sourceHeight = image.naturalHeight || image.height;
+        if (!sourceWidth || !sourceHeight) throw new Error('无法读取这张照片');
+        const scale = Math.min(1, 1600 / Math.max(sourceWidth, sourceHeight));
+        const width = Math.max(1, Math.round(sourceWidth * scale));
+        const height = Math.max(1, Math.round(sourceHeight * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('当前环境无法压缩照片');
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, width, height);
+        context.imageSmoothingEnabled = true;
+        context.imageSmoothingQuality = 'high';
+        context.drawImage(image, 0, 0, width, height);
+        return { dataUrl: canvas.toDataURL('image/jpeg', 0.78), width, height };
+      }
+
+      async function importPhotos(files) {
+        const e = entry(state.activeDate);
+        if (!e.media) e.media = { photos: [], video: null };
+        if (!Array.isArray(e.media.photos)) e.media.photos = [];
+        const remaining = 4 - e.media.photos.length;
+        if (remaining <= 0) {
+          showToast('每篇日记最多保存 4 张照片');
+          return;
+        }
+        const selected = Array.from(files || []).filter(file =>
+          file && (String(file.type || '').startsWith('image/') || /\.(?:heic|heif|jpe?g|png|webp)$/i.test(file.name || ''))
+        );
+        if (!selected.length) {
+          showToast('请选择照片文件');
+          return;
+        }
+        const accepted = selected.slice(0, remaining);
+        if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+        let added = 0;
+        let failed = 0;
+        for (const file of accepted) {
+          try {
+            const compressed = await compressPhoto(file);
+            const id = 'photo-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+            const label = '照片 ' + (e.media.photos.length + 1);
+            await putPhotoRecord({
+              id,
+              dataUrl: compressed.dataUrl,
+              width: compressed.width,
+              height: compressed.height,
+              createdAt: new Date().toISOString()
+            });
+            e.media.photos.push({ id, label });
+            added += 1;
+          } catch (error) {
+            console.error('照片导入失败', error);
+            failed += 1;
+          }
+        }
+        if (added) {
+          saveEntries(false);
+          renderDiary(state.activeDate);
+        }
+        if (selected.length > remaining) showToast('已添加 ' + added + ' 张，最多只能保存 4 张');
+        else if (added) showToast('已添加 ' + added + ' 张照片，只保存在本机');
+        if (failed && !added) showToast('这些照片暂时无法读取，请改用 JPG 或 PNG');
+      }
+
+      async function openPhoto(i) {
         const md = entry(state.activeDate).media;
         const list = (md && md.photos) || [];
         if (!list.length) return;
         pvIndex = ((i % list.length) + list.length) % list.length;
         const p = list[pvIndex];
-        $('#pvImg').style.background = p.g;
-        $('#pvImg').textContent = p.emoji;
-        $('#pvTitle').textContent = p.label + ' · 原图';
+        const token = ++pvRequestToken;
+        const image = $('#pvImg');
+        image.style.background = p.g || '';
+        image.textContent = p.id ? '正在读取照片…' : (p.emoji || '照片');
+        $('#pvTitle').textContent = (p.label || '照片') + ' · ' + (p.id ? '本机照片' : '示例图片');
         $('#pvCount').textContent = (pvIndex + 1) + ' / ' + list.length;
-        $('#pvNote').textContent = '原图从系统相册读取（演示）\n压缩图约 0.3MB 已存 App，原图不占 App 空间';
+        $('#pvNote').textContent = p.id
+          ? '压缩图只保存在本机，不会上传服务器。\n原图仍在系统相册中。'
+          : '这是旧版示例图片，可删除后上传真实照片。';
         $('#photoView').classList.add('show');
+        if (!p.id) return;
+        try {
+          const record = await getPhotoRecord(p.id);
+          if (token !== pvRequestToken || !record || !record.dataUrl) throw new Error('照片不存在');
+          image.textContent = '';
+          image.style.background = '';
+          const photo = el('img');
+          photo.src = record.dataUrl;
+          photo.alt = p.label || '日记照片';
+          image.appendChild(photo);
+        } catch (_) {
+          if (token === pvRequestToken) image.textContent = '照片无法读取';
+        }
+      }
+
+      async function deleteCurrentPhoto() {
+        const e = entry(state.activeDate);
+        const list = e.media && Array.isArray(e.media.photos) ? e.media.photos : [];
+        if (!list.length) return;
+        const p = list[pvIndex];
+        try {
+          if (p.id) await deletePhotoRecord(p.id);
+          list.splice(pvIndex, 1);
+          saveEntries(false);
+          $('#photoView').classList.remove('show');
+          renderDiary(state.activeDate);
+          showToast('照片已删除');
+        } catch (error) {
+          console.error('照片删除失败', error);
+          showToast('照片删除失败，请再试一次');
+        }
       }
 
       function openOTD() {
@@ -4419,9 +4603,15 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       $('#mediaRow').addEventListener('click', e => {
         const tb = e.target.closest('button.thumb');
         if (tb) openPhoto(Number(tb.dataset.photo));
-        if (e.target.closest('.upload-slot')) showToast('从相册选取照片（演示）· 最多 4 张压缩图');
+        if (e.target.closest('.upload-slot')) $('#photoInput').click();
+      });
+      $('#photoInput').addEventListener('change', async event => {
+        const files = Array.from(event.target.files || []);
+        event.target.value = '';
+        if (files.length) await importPhotos(files);
       });
       $('#pvClose').addEventListener('click', () => $('#photoView').classList.remove('show'));
+      $('#pvDelete').addEventListener('click', deleteCurrentPhoto);
       $('#pvPrev').addEventListener('click', () => {
         const md = entry(state.activeDate).media;
         const list = (md && md.photos) || [];
