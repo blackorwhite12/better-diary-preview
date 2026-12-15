@@ -1449,8 +1449,9 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       background: rgba(130, 35, 25, .78); border: 1px solid rgba(255, 160, 145, .42);
     }
     #photoView .pv-storage-note {
-      grid-column: 1; grid-row: 2; padding: 0 2px;
-      font-size: 9px; line-height: 1.45; color: rgba(255, 255, 255, .54); text-align: center;
+      grid-column: 1 / -1; grid-row: 2; padding: 0 1px;
+      font-size: 9.5px; line-height: 1.35; letter-spacing: -.15px;
+      color: rgba(255, 255, 255, .58); text-align: center; white-space: nowrap;
     }
     #photoView .pv-close {
       flex: 0 0 auto; width: 34px; height: 34px; margin: 0; border: none; border-radius: 50%;
@@ -1642,7 +1643,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.4.1（Build 40）</div>
+        <div class="app-version">叨叨日记 · v1.4.2（Build 41）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
@@ -1734,7 +1735,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           </div>
           <div class="pv-actions">
             <button type="button" class="pv-action" id="pvFullscreen">全屏预览</button>
-            <div class="pv-storage-note" id="pvStorageNote">压缩图只保存在本机，不会上传服务器。<br>原图仍在系统相册中。</div>
+            <div class="pv-storage-note" id="pvStorageNote">压缩图只保存在本机，不上传服务器；原图仍在系统相册中。</div>
             <button type="button" class="pv-action" id="pvCaption">增加图说</button>
             <button type="button" class="pv-action delete" id="pvDelete">删除照片</button>
           </div>
