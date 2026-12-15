@@ -1385,9 +1385,17 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
     #photoView .pv-card {
       position: relative; width: calc(100% - 24px); max-height: calc(100dvh - 32px);
       overflow: hidden; box-sizing: border-box; padding: 12px;
-      background: #171717; color: #fff; border-radius: 18px;
-      box-shadow: 0 20px 60px rgba(0, 0, 0, .45);
+      background: linear-gradient(180deg, #211f1d 0%, #141414 100%); color: #fff; border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, .08);
+      box-shadow: 0 22px 64px rgba(0, 0, 0, .52);
       display: flex; flex-direction: column;
+    }
+    #photoView .pv-head {
+      position: relative; display: flex; align-items: flex-start; gap: 8px;
+      min-height: 36px; padding-bottom: 9px;
+    }
+    #photoView .pv-heading {
+      flex: 1; min-width: 0; padding-left: 34px; text-align: center;
     }
     #photoView .pv-nav {
       position: absolute; top: 50%; transform: translateY(-50%); z-index: 36;
@@ -1398,20 +1406,23 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
     #photoView .pv-prev { left: 12px; }
     #photoView .pv-next { right: 12px; }
     #photoView .pv-img {
-      position: relative; width: 100%; height: min(56dvh, 520px); min-height: 210px; border-radius: 12px;
+      position: relative; width: 92%; height: min(49dvh, 460px); min-height: 200px; margin: 0 auto; border-radius: 14px;
       display: flex; align-items: center; justify-content: center; font-size: 64px;
       overflow: hidden; color: #bdbdbd; background: #050505; flex: 0 1 auto;
     }
     #photoView .pv-img img { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: contain; display: block; }
     #photoView .pv-title {
-      margin: 10px 44px 0; text-align: center; font-size: 13px; font-weight: 600; color: #fff;
+      margin: 0; text-align: center; font-size: 14px; font-weight: 650; color: #fff;
     }
     #photoView .pv-count {
-      margin: 4px 0 0; text-align: center; font-size: 10px; color: rgba(255, 255, 255, .65);
+      margin: 3px 0 0; text-align: center; font-size: 10px; color: rgba(255, 255, 255, .58);
     }
     #photoView .pv-note {
-      margin: 9px 2px 0; font-size: 11px; color: rgba(255, 255, 255, .78); text-align: center;
-      line-height: 1.5; white-space: pre-line;
+      min-height: 24px; margin: 12px 8px 0; font-size: 15px; font-weight: 650;
+      color: #f7f1e6; text-align: center; line-height: 1.55; white-space: pre-line;
+    }
+    #photoView .pv-note.empty {
+      color: #929292; font-size: 13px; font-weight: 500;
     }
     #photoView .pv-caption-editor {
       display: flex; gap: 8px; margin-top: 9px;
@@ -1426,18 +1437,23 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       background: #f2f2f2; color: #111; font-size: 13px; cursor: pointer;
     }
     #photoView .pv-actions {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 10px;
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      column-gap: 7px; row-gap: 6px; align-items: start; margin-top: 10px;
     }
     #photoView .pv-action {
-      height: 38px; min-width: 0; padding: 0 4px; border: none; border-radius: 11px;
-      background: #303030; color: #fff; font-size: 12px; white-space: nowrap; cursor: pointer;
+      height: 40px; min-width: 0; padding: 0 4px; border: none; border-radius: 12px;
+      background: rgba(255, 255, 255, .10); color: #fff; font-size: 13px; font-weight: 600;
+      white-space: nowrap; cursor: pointer;
     }
     #photoView .pv-action.delete {
       background: rgba(130, 35, 25, .78); border: 1px solid rgba(255, 160, 145, .42);
     }
+    #photoView .pv-storage-note {
+      grid-column: 1; grid-row: 2; padding: 0 2px;
+      font-size: 9px; line-height: 1.45; color: rgba(255, 255, 255, .54); text-align: center;
+    }
     #photoView .pv-close {
-      position: absolute; z-index: 4; top: 10px; right: 10px;
-      width: 34px; height: 34px; margin: 0; border: none; border-radius: 50%;
+      flex: 0 0 auto; width: 34px; height: 34px; margin: 0; border: none; border-radius: 50%;
       background: rgba(255, 255, 255, .14); color: #fff; font-size: 24px; line-height: 30px; cursor: pointer;
     }
     #photoView .pv-exit-fullscreen {
@@ -1453,12 +1469,10 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
     #photoView.fullscreen .pv-img {
       position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; border-radius: 0;
     }
-    #photoView.fullscreen .pv-title,
-    #photoView.fullscreen .pv-count,
+    #photoView.fullscreen .pv-head,
     #photoView.fullscreen .pv-note,
     #photoView.fullscreen .pv-actions,
-    #photoView.fullscreen .pv-caption-editor,
-    #photoView.fullscreen .pv-close { display: none; }
+    #photoView.fullscreen .pv-caption-editor { display: none; }
     }
     #diary-mock .mic-zone { padding: 6px 14px 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
     #diary-mock .mic-hint { font-size: 11px; color: var(--ink-soft); }
@@ -1628,7 +1642,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.4.0（Build 39）</div>
+        <div class="app-version">叨叨日记 · v1.4.1（Build 40）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
@@ -1705,9 +1719,14 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       <div class="photo-view" id="photoView">
         <button type="button" class="pv-nav pv-prev" id="pvPrev" aria-label="上一张"><i data-lucide="chevron-left"></i></button>
         <div class="pv-card">
+          <div class="pv-head">
+            <div class="pv-heading">
+              <div class="pv-title" id="pvTitle"></div>
+              <div class="pv-count" id="pvCount"></div>
+            </div>
+            <button type="button" class="pv-close" id="pvClose" aria-label="关闭">×</button>
+          </div>
           <div class="pv-img" id="pvImg">🍣</div>
-          <div class="pv-title" id="pvTitle"></div>
-          <div class="pv-count" id="pvCount"></div>
           <div class="pv-note" id="pvNote"></div>
           <div class="pv-caption-editor" id="pvCaptionEditor" hidden>
             <input type="text" id="pvCaptionInput" maxlength="80" placeholder="给这张照片写一句图说">
@@ -1715,10 +1734,10 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           </div>
           <div class="pv-actions">
             <button type="button" class="pv-action" id="pvFullscreen">全屏预览</button>
+            <div class="pv-storage-note" id="pvStorageNote">压缩图只保存在本机，不会上传服务器。<br>原图仍在系统相册中。</div>
             <button type="button" class="pv-action" id="pvCaption">增加图说</button>
             <button type="button" class="pv-action delete" id="pvDelete">删除照片</button>
           </div>
-          <button type="button" class="pv-close" id="pvClose" aria-label="关闭">×</button>
           <button type="button" class="pv-exit-fullscreen" id="pvExitFullscreen" hidden>退出全屏</button>
         </div>
         <button type="button" class="pv-nav pv-next" id="pvNext" aria-label="下一张"><i data-lucide="chevron-right"></i></button>
@@ -3162,9 +3181,9 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         const caption = String(p && p.caption || '').trim();
         photoEl('#pvTitle').textContent = (p.label || '照片') + ' · ' + (p.id ? '本机照片' : '示例图片');
         photoEl('#pvCaption').textContent = caption ? '修改图说' : '增加图说';
-        photoEl('#pvNote').textContent = p.id
-          ? (caption ? '图说：' + caption + '\n' : '') + '压缩图只保存在本机，不会上传服务器。\n原图仍在系统相册中。'
-          : (caption ? '图说：' + caption + '\n' : '') + '这是旧版示例图片，可删除后上传真实照片。';
+        const note = photoEl('#pvNote');
+        note.textContent = caption ? '图说：' + caption : '还没有图说，点下方按钮添加';
+        note.classList.toggle('empty', !caption);
       }
 
       function savePhotoCaption() {
