@@ -1738,7 +1738,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.4.8（Build 47）</div>
+        <div class="app-version">叨叨日记 · v1.4.9（Build 48）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
@@ -2026,6 +2026,8 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       const PREFS_KEY = 'better-diary-prefs-v1';
       const BIRTHDAYS_KEY = 'better-diary-birthdays-v1';
       const CUSTOM_TAGS_KEY = 'better-diary-event-tags-v1';
+      const DAILY_WEATHER_KEY = 'better-diary-daily-weather-v1';
+      const DAILY_WEATHER = {};
       const HIGHLIGHT_OVERRIDES = { '2026-10-23': '何宇峻结婚' };
       let BIRTHDAYS = [];
       let CUSTOM_TAGS = [
@@ -2292,10 +2294,35 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         if (e.loc !== previousLoc || e.locSource !== previousSource) scheduleSave();
         return e.loc || '';
       }
+      function hasDiaryWriting(e) {
+        if (!e || e.sample) return false;
+        const placeholder = '今天想记录点什么，点麦克风直接说。';
+        return (Array.isArray(e.content) && e.content.some(text => String(text || '').trim() && String(text).trim() !== placeholder)) ||
+          (Array.isArray(e.segments) && e.segments.some(segment => segment && String(segment.text || '').trim()));
+      }
+      function markEntryWritten(e, key) {
+        if (!hasDiaryWriting(e) || e.writtenAt) return false;
+        if (e.wxKind !== 'written' && (e.wxPlace || e.wxFetchedAt)) {
+          delete e.wx; delete e.wxLoc; delete e.wxPlace; delete e.wxAt;
+          delete e.wxSummary; delete e.wxFetchedAt; delete e.wxKind;
+        }
+        const d = parseDateKey(key || state.activeDate);
+        const firstTime = e.segments && e.segments.length && /^\d{1,2}:\d{2}$/.test(e.segments[0].time || '') ? e.segments[0].time : '';
+        if (firstTime) {
+          const hm = firstTime.split(':').map(Number);
+          e.writtenAt = new Date(d.year, d.month, d.day, hm[0], hm[1]).toISOString();
+        } else {
+          e.writtenAt = new Date().toISOString();
+        }
+        return true;
+      }
       function metaTextForEntry(key, e, includeVisibility) {
         const parts = [];
-        if (e.wx) parts.push(e.wx);
-        if (e.loc) parts.push(e.loc);
+        const dailyWeather = DAILY_WEATHER[key];
+        const wxText = e.wx || (dailyWeather ? dailyWeather.text : '');
+        const locText = e.loc || (dailyWeather ? dailyWeather.loc : '');
+        if (wxText) parts.push(wxText);
+        if (locText) parts.push(locText);
         if (includeVisibility) parts.push(visLabel(e));
         return parts.join(' · ');
       }
@@ -2318,7 +2345,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           current.locLat = place.lat;
           current.locLon = place.lon;
           saveEntries(false);
-          requestEntryWeather(key);
+          if (hasDiaryWriting(current)) requestEntryWeather(key);
           if (state.screen === 'diary' && state.activeDate === key) updateDiaryMeta(key);
         });
       }
@@ -2332,6 +2359,23 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         95: '雷雨', 96: '雷暴冰雹', 99: '雷暴冰雹'
       };
       const weatherRequests = {};
+      let dailyWeatherRequest = null;
+      function weatherPhase(code) {
+        const n = Number(code);
+        if (n <= 1) return '晴';
+        if (n === 2) return '多云';
+        if (n === 3) return '阴';
+        if (n === 45 || n === 48) return '雾';
+        if ((n >= 51 && n <= 67) || (n >= 80 && n <= 82)) return '雨';
+        if ((n >= 71 && n <= 77) || n === 85 || n === 86) return '雪';
+        if (n >= 95) return '雷雨';
+        return '';
+      }
+      function weatherRangeText(min, max) {
+        const lo = Math.round(min), hi = Math.round(max);
+        if (lo === hi) return hi + '°C';
+        return lo < 0 ? lo + '~' + hi + '°C' : lo + '-' + hi + '°C';
+      }
       function wttrWeatherText(code) {
         const n = Number(code);
         if (n === 113) return '晴';
@@ -2365,9 +2409,150 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         if (!current || !Number.isFinite(Number(current.temp_C))) return '';
         return wttrWeatherText(current.weatherCode) + ' ' + Math.round(Number(current.temp_C)) + '°C';
       }
+      function writtenSnapshotFromHourly(data, key, writtenAt) {
+        const hourly = data && data.hourly;
+        if (!hourly || !Array.isArray(hourly.time) || !Array.isArray(hourly.weather_code)) return null;
+        const written = new Date(writtenAt);
+        if (!Number.isFinite(written.getTime())) return null;
+        const localKey = dateKeyOf(written.getFullYear(), written.getMonth(), written.getDate());
+        const cutoffHour = written.getHours();
+        const rows = [];
+        hourly.time.forEach((stamp, index) => {
+          const text = String(stamp || '');
+          if (text.slice(0, 10) !== localKey) return;
+          const hour = Number(text.slice(11, 13));
+          const code = Number(hourly.weather_code[index]);
+          const temp = Number(hourly.temperature_2m && hourly.temperature_2m[index]);
+          if (!Number.isFinite(hour) || hour > cutoffHour || !Number.isFinite(code) || !Number.isFinite(temp)) return;
+          rows.push({ hour, code, temp });
+        });
+        if (!rows.length) return null;
+        rows.sort((a, b) => a.hour - b.hour);
+        const runs = [];
+        rows.forEach(row => {
+          const phase = weatherPhase(row.code);
+          if (!phase) return;
+          const last = runs[runs.length - 1];
+          if (last && last.phase === phase) last.count += 1;
+          else runs.push({ phase, count: 1 });
+        });
+        let significant = runs.filter(run => run.count >= 2 || ['雨', '雪', '雷雨', '雾'].includes(run.phase));
+        if (!significant.length) significant = runs;
+        const phases = [];
+        significant.forEach(run => {
+          if (phases[phases.length - 1] !== run.phase) phases.push(run.phase);
+        });
+        if (!phases.length) return null;
+        const cleaned = [];
+        phases.forEach(phase => {
+          if (cleaned.length >= 2 && cleaned[cleaned.length - 2] === phase &&
+              ['雨', '雪', '雷雨', '雾'].includes(phase) && ['晴', '多云', '阴'].includes(cleaned[cleaned.length - 1])) {
+            cleaned.pop();
+            return;
+          }
+          if (cleaned[cleaned.length - 1] !== phase) cleaned.push(phase);
+        });
+        const shown = cleaned.length <= 3
+          ? cleaned
+          : [cleaned[0], cleaned[1], cleaned[cleaned.length - 1]];
+        const summary = shown.join('转');
+        const temp = Math.round(rows[rows.length - 1].temp);
+        return { summary, temp, text: summary + ' ' + temp + '°C' };
+      }
+      async function fetchWrittenSnapshot(lat, lon, key, writtenAt) {
+        const params = new URLSearchParams({
+          latitude: lat,
+          longitude: lon,
+          hourly: 'temperature_2m,weather_code',
+          timezone: 'auto',
+          past_days: '1',
+          forecast_days: '1'
+        });
+        const data = await fetchJsonWithTimeout('https://api.open-meteo.com/v1/forecast?' + params.toString(), 10000);
+        return writtenSnapshotFromHourly(data, key, writtenAt);
+      }
+      function saveDailyWeather() {
+        try { localStorage.setItem(DAILY_WEATHER_KEY, JSON.stringify(DAILY_WEATHER)); } catch (_) {}
+      }
+      async function fetchDailyWeatherRecords(lat, lon, keys) {
+        const params = new URLSearchParams({
+          latitude: lat,
+          longitude: lon,
+          daily: 'temperature_2m_max,temperature_2m_min',
+          hourly: 'temperature_2m,weather_code',
+          timezone: 'auto',
+          past_days: '7',
+          forecast_days: '1'
+        });
+        const data = await fetchJsonWithTimeout('https://api.open-meteo.com/v1/forecast?' + params.toString(), 12000);
+        const daily = data && data.daily || {};
+        const hourly = data && data.hourly || {};
+        const records = {};
+        keys.forEach(key => {
+          const dayIndex = Array.isArray(daily.time) ? daily.time.indexOf(key) : -1;
+          const rows = [];
+          (hourly.time || []).forEach((stamp, index) => {
+            const text = String(stamp || '');
+            if (text.slice(0, 10) !== key) return;
+            const code = Number(hourly.weather_code && hourly.weather_code[index]);
+            const temp = Number(hourly.temperature_2m && hourly.temperature_2m[index]);
+            if (Number.isFinite(code)) rows.push({ hour: Number(text.slice(11, 13)), code, temp });
+          });
+          if (!rows.length) return;
+          let min = dayIndex >= 0 ? Number(daily.temperature_2m_min && daily.temperature_2m_min[dayIndex]) : NaN;
+          let max = dayIndex >= 0 ? Number(daily.temperature_2m_max && daily.temperature_2m_max[dayIndex]) : NaN;
+          if (!Number.isFinite(min) || !Number.isFinite(max)) {
+            const temps = rows.map(row => row.temp).filter(Number.isFinite);
+            if (!temps.length) return;
+            min = Math.min(...temps);
+            max = Math.max(...temps);
+          }
+          let selected = Math.max(...rows.map(row => row.code));
+          if (selected <= 3) {
+            const counts = {};
+            rows.filter(row => row.hour >= 6 && row.hour <= 21).forEach(row => { counts[row.code] = (counts[row.code] || 0) + 1; });
+            const entries = Object.entries(counts).map(([code, count]) => ({ code: Number(code), count }));
+            entries.sort((a, b) => b.count - a.count || b.code - a.code);
+            if (entries.length) selected = entries[0].code;
+          }
+          const label = WEATHER_CODES[selected] || '天气';
+          records[key] = {
+            text: label + ' ' + weatherRangeText(min, max), summary: label,
+            tempMin: Math.round(min), tempMax: Math.round(max), code: selected,
+            loc: '', lat, lon, provisional: key === todayKey, updatedAt: Date.now()
+          };
+        });
+        return records;
+      }
+      function requestDailyWeatherBackfill() {
+        if (dailyWeatherRequest) return dailyWeatherRequest;
+        const now = new Date();
+        const keys = [];
+        for (let offset = 0; offset <= 7; offset += 1) {
+          const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
+          keys.push(dateKeyOf(d.getFullYear(), d.getMonth(), d.getDate()));
+        }
+        const missing = keys.filter(key => !DAILY_WEATHER[key] || DAILY_WEATHER[key].provisional);
+        if (!missing.length) return Promise.resolve();
+        dailyWeatherRequest = (async () => {
+          const place = await requestDevicePlace();
+          if (!place || !Number.isFinite(place.lat) || !Number.isFinite(place.lon)) return;
+          const records = await fetchDailyWeatherRecords(place.lat, place.lon, missing);
+          const loc = place.city || '当前位置';
+          Object.entries(records || {}).forEach(([key, record]) => {
+            DAILY_WEATHER[key] = { ...record, loc };
+          });
+          if (Object.keys(records || {}).length) {
+            saveDailyWeather();
+            if (state.screen === 'diary' && state.activeDate && !entry(state.activeDate).wx) updateDiaryMeta(state.activeDate);
+          }
+        })().catch(() => {}).finally(() => { dailyWeatherRequest = null; });
+        return dailyWeatherRequest;
+      }
       function requestEntryWeather(key) {
         const e = entry(key);
-        if (!e || e.sample || key !== todayKey) return;
+        if (!e || e.sample || key !== todayKey || !hasDiaryWriting(e) || !e.writtenAt) return;
+        if (e.wx && e.wxLoc) return;
         const city = LOCATION_CITIES.find(item => item.name === e.loc);
         const hasCoords = e.locLat !== undefined && e.locLat !== null && e.locLon !== undefined && e.locLon !== null &&
           Number.isFinite(Number(e.locLat)) && Number.isFinite(Number(e.locLon));
@@ -2375,12 +2560,19 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         const lat = hasCoords ? Number(e.locLat) : city.lat;
         const lon = hasCoords ? Number(e.locLon) : city.lon;
         const placeKey = (e.loc || '') + '@' + Number(lat).toFixed(4) + ',' + Number(lon).toFixed(4);
-        const fresh = e.wxPlace === placeKey && e.wxFetchedAt && Date.now() - e.wxFetchedAt < 30 * 60 * 1000;
-        if (fresh || weatherRequests[key]) return;
+        if (weatherRequests[key]) return;
         weatherRequests[key] = (async () => {
+          let snapshot = null;
+          try { snapshot = await fetchWrittenSnapshot(lat, lon, key, e.writtenAt); } catch (_) {}
           let weatherText = '';
-          try { weatherText = await fetchOpenMeteoWeather(lat, lon); } catch (_) {}
-          if (!weatherText) {
+          let weatherSummary = '';
+          if (snapshot && snapshot.text) {
+            weatherText = snapshot.text;
+            weatherSummary = snapshot.summary;
+          } else {
+            try { weatherText = await fetchOpenMeteoWeather(lat, lon); } catch (_) {}
+          }
+          if (!weatherText && !snapshot) {
             try { weatherText = await fetchWttrWeather(lat, lon); } catch (_) {}
           }
           if (weatherText) {
@@ -2396,6 +2588,9 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
               return;
             }
             currentEntry.wx = weatherText;
+            currentEntry.wxKind = 'written';
+            currentEntry.wxSummary = weatherSummary;
+            currentEntry.wxAt = currentEntry.writtenAt;
             currentEntry.wxFetchedAt = Date.now();
             currentEntry.wxLoc = currentEntry.loc;
             currentEntry.wxPlace = placeKey;
@@ -2460,6 +2655,12 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         return result;
       }
       const DAYS = {};
+      try {
+        const savedWeather = JSON.parse(localStorage.getItem(DAILY_WEATHER_KEY) || '{}');
+        Object.entries(savedWeather).forEach(([key, value]) => {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(key) && value && typeof value.text === 'string') DAILY_WEATHER[key] = value;
+        });
+      } catch (_) {}
       Object.entries(SAMPLE_DAYS).forEach(([day, entry]) => {
         entry.sample = true;
         DAYS[dateKeyOf(2026, 7, Number(day))] = entry;
@@ -2975,6 +3176,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         state.activeDate = key;
         clearPlaceholderContent(e);
         refreshEntryLocationFromText(e);
+        markEntryWritten(e, key);
         $('#diarySeal').hidden = true;
         const fmt = monthDayOf(key) + ' · ' + e.wd;
         $('#dayNavLabel').textContent = fmt;
@@ -4946,6 +5148,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         e.content = $('#contentArea').innerText.split('\n').map(s => s.trim()).filter(Boolean);
         e.segments = null;
         refreshEntryLocationFromText(e);
+        markEntryWritten(e, state.activeDate);
         requestEntryWeather(state.activeDate);
         updateDiaryMeta(state.activeDate);
         scheduleSave();
@@ -5096,6 +5299,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
 
       const removedInitialSamples = pruneSampleEntriesIfNeeded();
       applyTheme(theme);
+      requestDailyWeatherBackfill();
       if (removedInitialSamples) saveEntries(false);
       renderVis();
       icons();
