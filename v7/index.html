@@ -1343,7 +1343,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
     #diary-mock .paper {
       flex: 1; overflow: hidden; position: relative; margin: 0 14px; border-radius: 16px;
       background: var(--paper-deep);
-      touch-action: pan-y;
+      touch-action: pan-y; overscroll-behavior: contain;
     }
     #diary-mock .paper.swiping { user-select: none; }
     #diary-mock .diary-drag-page {
@@ -1375,7 +1375,11 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
     #diary-mock .entry-color.on::after { content: '✓'; font-size: 9px; font-weight: 800; color: var(--ec); }
     #diary-mock .entry-color.manage { color: var(--ink-soft); border-style: dashed; }
     #diary-mock .paper .rules { position: absolute; inset: 0; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 27px, var(--line) 27px, var(--line) 28px); opacity: .55; }
-    #diary-mock .paper .body { position: absolute; inset: 0; overflow: hidden; padding: 0 58px 0 18px; }
+    #diary-mock .paper .body {
+      position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; padding: 0 58px 24px 18px;
+      -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; scrollbar-width: none;
+    }
+    #diary-mock .paper .body::-webkit-scrollbar { display: none; }
     #diary-mock .seal {
       position: absolute; top: 8px; right: 12px; z-index: 3; pointer-events: none;
       width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
@@ -1734,7 +1738,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.4.6（Build 45）</div>
+        <div class="app-version">叨叨日记 · v1.4.7（Build 46）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
@@ -2868,7 +2872,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         return out;
       }
 
-      function renderDiary(key) {
+      function renderDiary(key, options = {}) {
         const e = entry(key);
         state.activeDate = key;
         clearPlaceholderContent(e);
@@ -2929,6 +2933,11 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         renderVis();
         resetMicUI();
         icons();
+        const scrollBody = $('#diaryScreen > .paper .body');
+        if (scrollBody) {
+          if (options.scrollReset) scrollBody.scrollTop = 0;
+          if (options.scrollEnd) requestAnimationFrame(() => { scrollBody.scrollTop = scrollBody.scrollHeight; });
+        }
       }
 
       const FONTS = [{ k: '小', c: 'fs-s' }, { k: '标准', c: 'fs-m' }, { k: '大', c: 'fs-l' }];
@@ -2989,7 +2998,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         const easing = 'cubic-bezier(.22,1,.36,1)';
         animateDiaryPaperSwipe(paper, target.page, targetX, fromX, easing, () => {
           state.activeDate = target.key;
-          renderDiary(target.key);
+          renderDiary(target.key, { scrollReset: true });
           const nextPaper = currentDiaryPaper();
           nextPaper.style.transition = 'none';
           nextPaper.style.transform = '';
@@ -3012,7 +3021,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       const navigateDiaryBy = (direction, animate = true) => {
         if (diaryAnimating) return;
         const key = shiftDateKey(state.activeDate, direction);
-        if (!animate) { state.activeDate = key; renderDiary(key); return; }
+        if (!animate) { state.activeDate = key; renderDiary(key, { scrollReset: true }); return; }
         const rect = currentDiaryPaper().getBoundingClientRect();
         const parentRect = diaryScreenEl.getBoundingClientRect();
         const preview = createDiaryPreviewPage(key);
@@ -3369,7 +3378,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
             card.addEventListener('click', () => {
               closeOTD();
               state.activeDate = key;
-              renderDiary(key);
+              renderDiary(key, { scrollReset: true });
               showScreen('diary');
             });
           }
@@ -4224,7 +4233,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         e.highlight = extractTextHighlight(text);
         e.highlightSource = 'ai';
         saveEntries(false);
-        renderDiary(state.activeDate);
+        renderDiary(state.activeDate, { scrollEnd: true });
         stampSeal();
         showToast(manual ? '已结束 · 日记已保存到本机' : '已自动分段并保存到本机');
       }
@@ -4392,7 +4401,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           e.segments = prev.concat(newSegs);
           e.kws = e.segments.reduce((a, s) => a.concat(s.kws), []);
           saveEntries(false);
-          renderDiary(state.activeDate);
+          renderDiary(state.activeDate, { scrollEnd: true });
           $('#polishCard').hidden = false;
           $('#polishCard').innerHTML = card.innerHTML;
           const pb = $('#polishBadge');
@@ -4406,7 +4415,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
               e.segments = null;
               e.content = [useRaw ? state.polish.raw : state.polish.clean];
               saveEntries(false);
-              renderDiary(state.activeDate);
+              renderDiary(state.activeDate, { scrollEnd: true });
               $('#polishCard').hidden = false;
               showToast(useRaw ? '已把原文写进日记' : '已把润色后的内容写进日记');
               stampSeal();
@@ -4807,7 +4816,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       });
       $('#openDiaryBtn').addEventListener('click', () => {
         closeSheet();
-        try { renderDiary(state.sheetDate || todayKey); } catch (err) { console.error(err); }
+        try { renderDiary(state.sheetDate || todayKey, { scrollReset: true }); } catch (err) { console.error(err); }
         showScreen('diary');
       });
       $('#backBtn').addEventListener('click', () => { closeSheet(); showScreen('calendar'); });
@@ -4893,7 +4902,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       $('#quickAddBtn').addEventListener('click', () => {
         closeSheet();
         state.justWritten = true;
-        try { renderDiary(todayKey); } catch (err) { console.error(err); }
+        try { renderDiary(todayKey, { scrollReset: true }); } catch (err) { console.error(err); }
         showScreen('diary');
         setTimeout(startListening, 350);
       });
