@@ -1,4 +1,4 @@
-const CACHE_NAME = 'better-diary-v55';
+const CACHE_NAME = 'better-diary-v56';
 const APP_SHELL = [
   './index.html',
   './manifest.webmanifest',

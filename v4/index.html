@@ -1375,53 +1375,53 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
     #diary-mock .mflag svg { width: 8px; height: 8px; }
     #diary-mock .s-media { display: flex; gap: 12px; font-size: 11px; color: var(--ink-soft); margin-bottom: 8px; }
     #diary-mock .s-media i { width: 12px; height: 12px; }
-    #diary-mock .photo-view {
-      position: fixed; inset: 0; z-index: 35; width: 100vw; height: 100dvh; background: #050505;
+    #photoView {
+      position: fixed; inset: 0; z-index: 2147483647; width: 100vw; height: 100dvh; background: #050505;
       display: flex; align-items: center; justify-content: center;
       opacity: 0; pointer-events: none; transition: opacity .22s;
     }
-    #diary-mock .photo-view.show { opacity: 1; pointer-events: auto; }
-    #diary-mock .pv-card {
+    #photoView.show { opacity: 1; pointer-events: auto; }
+    #photoView .pv-card {
       position: relative; width: 100%; height: 100%; overflow: hidden;
       background: #050505; border-radius: 0; padding: 0; box-shadow: none;
     }
-    #diary-mock .pv-nav {
+    #photoView .pv-nav {
       position: absolute; top: 50%; transform: translateY(-50%); z-index: 36;
       width: 34px; height: 34px; border-radius: 50%; border: none; cursor: pointer;
       background: var(--paper); color: var(--ink); box-shadow: 0 6px 18px rgba(0, 0, 0, .25);
       display: flex; align-items: center; justify-content: center;
     }
-    #diary-mock .pv-prev { left: 12px; }
-    #diary-mock .pv-next { right: 12px; }
-    #diary-mock .pv-img {
+    #photoView .pv-prev { left: 12px; }
+    #photoView .pv-next { right: 12px; }
+    #photoView .pv-img {
       position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0;
       display: flex; align-items: center; justify-content: center; font-size: 64px;
       overflow: hidden; color: #bdbdbd; background: #050505;
     }
-    #diary-mock .pv-img img { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: contain; display: block; }
-    #diary-mock .pv-title {
+    #photoView .pv-img img { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: contain; display: block; }
+    #photoView .pv-title {
       position: absolute; z-index: 2; top: max(18px, env(safe-area-inset-top)); left: 52px; right: 52px;
       margin: 0; text-align: center; font-size: 13px; font-weight: 600; color: #fff;
       text-shadow: 0 1px 5px rgba(0, 0, 0, .8); pointer-events: none;
     }
-    #diary-mock .pv-count {
+    #photoView .pv-count {
       position: absolute; z-index: 2; top: calc(max(18px, env(safe-area-inset-top)) + 20px);
       left: 0; right: 0; margin: 0; text-align: center; font-size: 10px;
       color: rgba(255, 255, 255, .78); text-shadow: 0 1px 4px rgba(0, 0, 0, .8); pointer-events: none;
     }
-    #diary-mock .pv-note {
+    #photoView .pv-note {
       position: absolute; z-index: 2; left: 16px; right: 16px;
       bottom: calc(74px + env(safe-area-inset-bottom)); margin: 0;
       font-size: 10px; color: rgba(255, 255, 255, .72); text-align: center;
       line-height: 1.5; white-space: pre-line; text-shadow: 0 1px 4px rgba(0, 0, 0, .9);
       pointer-events: none;
     }
-    #diary-mock .pv-close {
+    #photoView .pv-close {
       position: absolute; z-index: 3; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom));
       width: calc(50% - 20px); height: 42px; margin: 0; border: none; border-radius: 14px;
       background: rgba(255, 255, 255, .9); color: #111; font-size: 13px; cursor: pointer;
     }
-    #diary-mock .pv-delete {
+    #photoView .pv-delete {
       position: absolute; z-index: 3; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom));
       width: calc(50% - 20px); height: 42px; margin: 0; border: 1px solid rgba(255, 160, 145, .5);
       border-radius: 14px; background: rgba(130, 35, 25, .78); color: #fff;
@@ -1814,6 +1814,9 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
   <script>
     (function () {
       const root = document.getElementById('diary-mock');
+      const photoView = root.querySelector('#photoView');
+      if (photoView) document.body.appendChild(photoView);
+      const photoEl = selector => photoView ? photoView.querySelector(selector) : null;
       const DIMS = [
         { key: 'happy', name: '开心', color: '#5f91c7', icon: 'smile', tone: 'warm' },
         { key: 'angry', name: '不爽', color: '#3e4249', icon: 'zap', tone: 'warm' },
@@ -2945,6 +2948,39 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       let pvIndex = 0;
       let pvRequestToken = 0;
 
+      function enterPhotoFullscreen() {
+        if (!photoView) return;
+        const request = photoView.requestFullscreen || photoView.webkitRequestFullscreen;
+        if (!document.fullscreenElement && request) {
+          try {
+            const result = request.call(photoView);
+            if (result && typeof result.catch === 'function') result.catch(() => {});
+          } catch (_) {}
+        }
+        if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
+          try {
+            const statusBar = window.Capacitor.registerPlugin('StatusBar');
+            const result = statusBar.hide();
+            if (result && typeof result.catch === 'function') result.catch(() => {});
+          } catch (_) {}
+        }
+      }
+
+      function closePhotoViewer() {
+        if (!photoView) return;
+        photoView.classList.remove('show');
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+        if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
+          try {
+            const statusBar = window.Capacitor.registerPlugin('StatusBar');
+            const result = statusBar.show();
+            if (result && typeof result.catch === 'function') result.catch(() => {});
+          } catch (_) {}
+        }
+      }
+
       function getPhotoDb() {
         if (!('indexedDB' in window)) return Promise.reject(new Error('当前环境不支持照片存储'));
         if (photoDbPromise) return photoDbPromise;
@@ -3076,15 +3112,16 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         pvIndex = ((i % list.length) + list.length) % list.length;
         const p = list[pvIndex];
         const token = ++pvRequestToken;
-        const image = $('#pvImg');
+        const image = photoEl('#pvImg');
         image.style.background = p.g || '';
         image.textContent = p.id ? '正在读取照片…' : (p.emoji || '照片');
-        $('#pvTitle').textContent = (p.label || '照片') + ' · ' + (p.id ? '本机照片' : '示例图片');
-        $('#pvCount').textContent = (pvIndex + 1) + ' / ' + list.length;
-        $('#pvNote').textContent = p.id
+        photoEl('#pvTitle').textContent = (p.label || '照片') + ' · ' + (p.id ? '本机照片' : '示例图片');
+        photoEl('#pvCount').textContent = (pvIndex + 1) + ' / ' + list.length;
+        photoEl('#pvNote').textContent = p.id
           ? '压缩图只保存在本机，不会上传服务器。\n原图仍在系统相册中。'
           : '这是旧版示例图片，可删除后上传真实照片。';
-        $('#photoView').classList.add('show');
+        photoView.classList.add('show');
+        enterPhotoFullscreen();
         if (!p.id) return;
         try {
           const record = await getPhotoRecord(p.id);
@@ -3109,7 +3146,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           if (p.id) await deletePhotoRecord(p.id);
           list.splice(pvIndex, 1);
           saveEntries(false);
-          $('#photoView').classList.remove('show');
+          closePhotoViewer();
           renderDiary(state.activeDate);
           showToast('照片已删除');
         } catch (error) {
@@ -4630,14 +4667,14 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         event.target.value = '';
         if (files.length) await importPhotos(files);
       });
-      $('#pvClose').addEventListener('click', () => $('#photoView').classList.remove('show'));
-      $('#pvDelete').addEventListener('click', deleteCurrentPhoto);
-      $('#pvPrev').addEventListener('click', () => {
+      photoEl('#pvClose').addEventListener('click', closePhotoViewer);
+      photoEl('#pvDelete').addEventListener('click', deleteCurrentPhoto);
+      photoEl('#pvPrev').addEventListener('click', () => {
         const md = entry(state.activeDate).media;
         const list = (md && md.photos) || [];
         if (list.length) openPhoto((pvIndex - 1 + list.length) % list.length);
       });
-      $('#pvNext').addEventListener('click', () => {
+      photoEl('#pvNext').addEventListener('click', () => {
         const md = entry(state.activeDate).media;
         const list = (md && md.photos) || [];
         if (list.length) openPhoto((pvIndex + 1) % list.length);
