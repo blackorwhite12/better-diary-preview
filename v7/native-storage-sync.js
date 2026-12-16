@@ -4,7 +4,7 @@
   const SOURCE_SNAPSHOT_KEY = 'better-diary-source-snapshot-v1';
   const WEB_SNAPSHOT_KEY = 'better-diary-web-snapshot-v1';
   const IMPORT_MARKER = 'better-diary-remote-import-v4';
-  const LOCAL_WEB_IMPORT_MARKER = 'better-diary-web-to-local-import-v1';
+  const LOCAL_WEB_IMPORT_MARKER = 'better-diary-web-to-local-import-v2';
   const native = window.Capacitor &&
     typeof window.Capacitor.isNativePlatform === 'function' &&
     window.Capacitor.isNativePlatform();
@@ -77,13 +77,6 @@
       const snapshot = JSON.parse(result.value);
       const values = snapshot && snapshot.values;
       if (!values || typeof values['better-diary-local-v1'] !== 'string') return false;
-      const currentRaw = localStorage.getItem('better-diary-local-v1');
-      if (currentRaw) {
-        let currentTime = 0, remoteTime = 0;
-        try { currentTime = Date.parse(JSON.parse(currentRaw).updatedAt || '') || 0; } catch (_) {}
-        try { remoteTime = Date.parse(JSON.parse(values['better-diary-local-v1']).updatedAt || '') || 0; } catch (_) {}
-        if (currentTime && currentTime >= remoteTime) return false;
-      }
       localStorage.clear();
       Object.keys(values).forEach(key => {
         const value = values[key];
