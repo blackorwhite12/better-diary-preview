@@ -892,6 +892,20 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       background: var(--chip); color: var(--ink); font: 12px/1.2 inherit;
       display: flex; align-items: center; justify-content: center; cursor: pointer;
     }
+    #diary-mock .backup-panel {
+      margin-top: 10px; padding: 11px 12px; border-radius: 14px;
+      background: color-mix(in srgb, var(--gold) 10%, var(--paper-deep));
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 30%, var(--line));
+    }
+    #diary-mock .backup-panel-title { font-size: 12px; font-weight: 650; color: var(--ink); }
+    #diary-mock .backup-panel-copy { margin-top: 3px; font-size: 10px; line-height: 1.55; color: var(--ink-soft); }
+    #diary-mock .backup-export {
+      width: 100%; height: 36px; margin-top: 9px; border: none; border-radius: 11px;
+      background: color-mix(in srgb, var(--gold) 24%, var(--paper));
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 50%, var(--line));
+      color: var(--ink); font: 600 12px/1 inherit; cursor: pointer;
+    }
+    #diary-mock .backup-export:disabled { opacity: .5; cursor: default; }
     #diary-mock .import-file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
     #diary-mock .import-text {
       width: 100%; box-sizing: border-box; min-height: 155px; max-height: 34vh; margin-top: 10px;
@@ -1752,7 +1766,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.5.5（Build 54）</div>
+        <div class="app-version">叨叨日记 · v1.5.6（Build 55）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
@@ -1914,11 +1928,16 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       <div class="import-view" id="importView">
         <div class="import-top">
           <button type="button" class="otd-close" id="importClose" aria-label="关闭导入">×</button>
-          <span class="import-title">导入旧日记</span>
+          <span class="import-title">备份、恢复与导入</span>
           <span class="otd-top-spacer"></span>
         </div>
         <div class="import-body">
-          <div class="import-note">从备忘录复制正文，或在文件 App 选择文本文件。每篇日记需要有完整日期，例如“2024年3月5日”；日期和时间会写入对应记录，不会统一算作今天。</div>
+          <div class="backup-panel">
+            <div class="backup-panel-title">完整备份</div>
+            <div class="backup-panel-copy">包含全部真实日记、本机照片、天气记录、主题字号、事件标记和生日。重复恢复同一份备份会自动合并，不会重复添加内容。</div>
+            <button type="button" class="backup-export" id="exportBackupBtn">导出完整备份</button>
+          </div>
+          <div class="import-note">恢复完整备份：选择下方文件，或把备份文件内容粘贴到文本框。导入旧日记：从备忘录复制正文，或在文件 App 选择文本文件；每篇需要有完整日期，例如“2024年3月5日”。</div>
           <div class="import-actions">
             <button type="button" id="pasteImportBtn">从剪贴板读入</button>
             <label class="import-file">选择文本文件<input type="file" id="importFile" accept=".txt,.md,.rtf,.json,text/plain,text/markdown,application/rtf,application/json"></label>
@@ -3661,6 +3680,15 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         });
       }
 
+      async function getAllPhotoRecords() {
+        const db = await getPhotoDb();
+        return new Promise((resolve, reject) => {
+          const request = db.transaction(PHOTO_STORE_NAME, 'readonly').objectStore(PHOTO_STORE_NAME).getAll();
+          request.onsuccess = () => resolve(Array.isArray(request.result) ? request.result : []);
+          request.onerror = () => reject(request.error || new Error('照片读取失败'));
+        });
+      }
+
       async function putPhotoRecord(record) {
         const db = await getPhotoDb();
         return new Promise((resolve, reject) => {
@@ -4248,6 +4276,124 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         };
       }
 
+      const BACKUP_FORMAT = 'daodao-diary-backup';
+      const BACKUP_VERSION = 2;
+      const BACKUP_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+      const cloneData = value => JSON.parse(JSON.stringify(value));
+      const normalizeMergeText = value => String(value || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+      function backupEntries() {
+        const result = {};
+        Object.keys(DAYS).sort().forEach(key => {
+          const entry = DAYS[key];
+          if (!entry || entry.sample || !isRealEntry(entry)) return;
+          const copy = cloneData(entry);
+          delete copy.sample;
+          result[key] = copy;
+        });
+        return result;
+      }
+      function currentPrefsSnapshot() {
+        try { return JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); } catch (_) { return {}; }
+      }
+      async function buildCompleteBackup() {
+        let photos = [];
+        let photoWarning = '';
+        try { photos = await getAllPhotoRecords(); }
+        catch (_) { photoWarning = '照片库无法读取，本次备份只包含文字记录'; }
+        const versionEl = $('.app-version');
+        const versionText = versionEl ? versionEl.textContent : '';
+        const appVersion = (versionText.match(/v([^（]+)/) || [])[1] || '';
+        return {
+          format: BACKUP_FORMAT,
+          backupVersion: BACKUP_VERSION,
+          app: '叨叨日记',
+          appVersion,
+          exportedAt: new Date().toISOString(),
+          data: {
+            entries: backupEntries(),
+            photos,
+            preferences: currentPrefsSnapshot(),
+            customTags: cloneData(CUSTOM_TAGS),
+            birthdays: cloneData(BIRTHDAYS),
+            dailyWeather: cloneData(DAILY_WEATHER),
+            labels: Object.fromEntries(DIMS.map(dim => [dim.key, dim.name])),
+            samplesCleared: true
+          }
+        };
+      }
+      async function saveBackupFile(backup) {
+        const now = new Date();
+        const stamp = now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate()) + '-' + pad2(now.getHours()) + pad2(now.getMinutes());
+        const filename = '叨叨日记-完整备份-' + stamp + '.json';
+        const text = JSON.stringify(backup);
+        const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+        const file = typeof File === 'function' ? new File([blob], filename, { type: 'application/json' }) : null;
+        if (file && navigator.share && navigator.canShare) {
+          try {
+            if (navigator.canShare({ files: [file] })) {
+              await navigator.share({ files: [file], title: filename });
+              return { filename, transport: 'share' };
+            }
+          } catch (error) {
+            if (error && error.name === 'AbortError') return { filename, transport: 'cancelled' };
+          }
+        }
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        setTimeout(() => { URL.revokeObjectURL(url); link.remove(); }, 1500);
+        return { filename, transport: 'download' };
+      }
+      function parseFullBackup(text) {
+        const trimmed = String(text || '').trim();
+        if (!trimmed || trimmed[0] !== '{') return null;
+        let data;
+        try { data = JSON.parse(trimmed); } catch (_) { return null; }
+        if (!data || data.format !== BACKUP_FORMAT) return null;
+        if (Number(data.backupVersion || 0) > BACKUP_VERSION) {
+          return { records: [], warnings: ['这个备份来自更新版本，请先更新 App 再恢复'], unsupported: true };
+        }
+        const payload = data.data && typeof data.data === 'object' ? data.data : {};
+        const warnings = [];
+        const records = [];
+        Object.entries(payload.entries || {}).forEach(([key, raw]) => {
+          if (!BACKUP_DATE_RE.test(key) || !raw || typeof raw !== 'object') {
+            warnings.push('跳过一条日期无效的备份记录');
+            return;
+          }
+          const entry = cloneData(raw);
+          entry.wd = entry.wd || weekdayOf(key);
+          if (!Array.isArray(entry.content)) entry.content = [];
+          if (!Array.isArray(entry.kws)) entry.kws = [];
+          const previewSource = Array.isArray(entry.segments) && entry.segments.length
+            ? entry.segments.map(segment => segment.text || '').join(' ')
+            : entry.content.join(' ');
+          records.push({
+            key, time: entry.segments && entry.segments[0] ? entry.segments[0].time || '' : '',
+            preview: previewSource || '仅包含颜色、标记、照片或天气记录', entry
+          });
+        });
+        const photos = Array.isArray(payload.photos) ? payload.photos.filter(photo => photo && photo.id && /^data:image\//.test(String(photo.dataUrl || ''))) : [];
+        return {
+          records, warnings,
+          backup: {
+            exportedAt: data.exportedAt || '', appVersion: data.appVersion || '', backupVersion: data.backupVersion || 1,
+            payload: {
+              photos,
+              preferences: payload.preferences && typeof payload.preferences === 'object' ? payload.preferences : {},
+              customTags: Array.isArray(payload.customTags) ? payload.customTags : [],
+              birthdays: Array.isArray(payload.birthdays) ? payload.birthdays : [],
+              dailyWeather: payload.dailyWeather && typeof payload.dailyWeather === 'object' ? payload.dailyWeather : {},
+              labels: payload.labels && typeof payload.labels === 'object' ? payload.labels : {},
+              samplesCleared: payload.samplesCleared !== false
+            }
+          }
+        };
+      }
       function parseJsonDiary(text) {
         const trimmed = text.trim();
         if (!trimmed || !/^[\[{]/.test(trimmed)) return null;
@@ -4293,6 +4439,8 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       }
 
       function parseDiaryText(text) {
+        const fullBackup = parseFullBackup(text);
+        if (fullBackup) return fullBackup;
         const json = parseJsonDiary(text);
         if (json) return json;
         const lines = text.replace(/\r\n?/g, '\n').split('\n');
@@ -4377,13 +4525,25 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         const text = $('#importText').value;
         const result = parseDiaryText(text);
         state.importParsed = result.records;
+        state.importBackup = result.backup || null;
         const preview = $('#importPreview');
         const summary = $('#importSummary');
         preview.innerHTML = '';
+        $('#importConfirm').textContent = state.importBackup ? '合并恢复这份备份' : '确认导入';
         if (!text.trim()) {
           summary.textContent = '等待粘贴或选择文件';
         } else if (!result.records.length) {
           summary.textContent = result.warnings[0] || '未识别到可导入的日记';
+        } else if (state.importBackup) {
+          const payload = state.importBackup.payload;
+          const exported = state.importBackup.exportedAt ? new Date(state.importBackup.exportedAt) : null;
+          const dateText = exported && Number.isFinite(exported.getTime())
+            ? exported.toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+            : '';
+          summary.textContent = '完整备份 · ' + result.records.length + ' 篇日记 · ' + payload.photos.length + ' 张照片 · ' +
+            Object.keys(payload.dailyWeather).length + ' 天天气' +
+            (dateText ? ' · 导出于 ' + dateText : '') +
+            (result.warnings.length ? ' · ' + result.warnings[0] : '');
         } else {
           summary.textContent = '识别到 ' + result.records.length + ' 篇日记' + (result.warnings.length ? ' · ' + result.warnings.length + ' 条提示' : '');
         }
@@ -4392,44 +4552,191 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           const item = el('div', 'import-item', '');
           const head = el('div', 'import-item-head', '');
           head.appendChild(el('span', '', monthDayOf(record.key) + (record.time ? ' · ' + record.time : '')));
-          head.appendChild(el('small', '', existing ? (existing.sample ? '覆盖示例' : '合并已有') : '新增'));
+          head.appendChild(el('small', '', existing ? (existing.sample ? '恢复为真实日记' : (state.importBackup ? '自动合并去重' : '合并已有')) : '新增'));
           item.appendChild(head);
           item.appendChild(el('div', 'import-item-text', esc(record.preview.slice(0, 54))));
           preview.appendChild(item);
         });
         if (result.records.length > 20) preview.appendChild(el('div', 'import-summary', '另有 ' + (result.records.length - 20) + ' 篇未展开'));
-        $('#importConfirm').disabled = !result.records.length;
+        $('#importConfirm').disabled = !result.records.length || !!result.unsupported;
       }
 
+      function segmentsForMerge(entry) {
+        if (Array.isArray(entry.segments) && entry.segments.length) return entry.segments.map(segment => cloneData(segment));
+        return (Array.isArray(entry.content) ? entry.content : []).map(text => ({
+          time: '', dim: projectDimKey(entry.main || 'happy'), text: String(text || ''), kws: []
+        }));
+      }
+      function isBlankValue(value) {
+        return value === undefined || value === null || value === '' ||
+          (Array.isArray(value) && value.length === 0) ||
+          (value && typeof value === 'object' && !Array.isArray(value) && !Object.keys(value).length);
+      }
+      function mergeEntryRecord(existing, incoming) {
+        const before = JSON.stringify(existing);
+        const merged = cloneData(existing);
+        const addIfBlank = key => {
+          if (isBlankValue(merged[key]) && !isBlankValue(incoming[key])) merged[key] = cloneData(incoming[key]);
+        };
+        const existingSegments = segmentsForMerge(existing);
+        const incomingSegments = segmentsForMerge(incoming);
+        const seenTexts = new Set(existingSegments.map(segment => normalizeMergeText(segment.text)).filter(Boolean));
+        const newSegments = incomingSegments.filter(segment => {
+          const text = normalizeMergeText(segment.text);
+          if (!text || seenTexts.has(text)) return false;
+          seenTexts.add(text);
+          return true;
+        });
+        if (newSegments.length) {
+          merged.segments = existingSegments.concat(newSegments.map(segment => cloneData(segment)));
+          merged.content = merged.segments.map(segment => String(segment.text || ''));
+        }
+        if (Array.isArray(incoming.tags) && incoming.tags.length) {
+          const tags = Array.isArray(merged.tags) ? merged.tags.slice() : [];
+          incoming.tags.forEach(tag => { if (!tags.includes(tag)) tags.push(tag); });
+          merged.tags = tags;
+        }
+        ['main', 'sub', 'extra', 'vis', 'wx', 'wxKind', 'wxSummary', 'wxAt', 'wxVersion', 'wxLoc', 'wxPlace',
+          'wxFetchedAt', 'loc', 'locSource', 'locLat', 'locLon', 'writtenAt', 'highlight', 'highlightSource',
+          'source', 'importedAt', 'colors', 'media', 'video'].forEach(addIfBlank);
+        if (incoming.highlightSource === 'manual' && merged.highlightSource !== 'manual' && incoming.highlight) {
+          merged.highlight = incoming.highlight;
+          merged.highlightSource = 'manual';
+        }
+        if (Array.isArray(incoming.colors) && incoming.colors.length) {
+          const colors = Array.isArray(merged.colors) ? merged.colors.slice() : [];
+          incoming.colors.forEach(color => { if (!colors.includes(color)) colors.push(color); });
+          merged.colors = colors;
+        }
+        const incomingPhotos = incoming.media && Array.isArray(incoming.media.photos) ? incoming.media.photos : [];
+        if (incomingPhotos.length) {
+          if (!merged.media || typeof merged.media !== 'object') merged.media = { photos: [], video: null };
+          if (!Array.isArray(merged.media.photos)) merged.media.photos = [];
+          incomingPhotos.forEach(photo => {
+            if (!photo || typeof photo !== 'object') return;
+            const match = merged.media.photos.find(item => {
+              if (photo.id && item.id) return item.id === photo.id;
+              return !photo.id && !item.id && normalizeMergeText(item.label) === normalizeMergeText(photo.label) &&
+                normalizeMergeText(item.caption) === normalizeMergeText(photo.caption);
+            });
+            if (!match) {
+              merged.media.photos.push(cloneData(photo));
+              return;
+            }
+            ['label', 'caption'].forEach(field => {
+              if (isBlankValue(match[field]) && !isBlankValue(photo[field])) match[field] = photo[field];
+            });
+          });
+          if (isBlankValue(merged.media.video) && incoming.media && incoming.media.video) merged.media.video = cloneData(incoming.media.video);
+        }
+        Object.keys(incoming).forEach(key => {
+          if (['content', 'segments', 'tags', 'colors', 'media', 'highlight', 'highlightSource'].includes(key)) return;
+          addIfBlank(key);
+        });
+        return { entry: merged, changed: JSON.stringify(merged) !== before };
+      }
       function mergeImportedRecords(records) {
-        let added = 0;
-        let merged = 0;
+        let added = 0, merged = 0, unchanged = 0;
         records.forEach(record => {
-          const incoming = JSON.parse(JSON.stringify(record.entry));
+          const incoming = cloneData(record.entry);
           const existing = DAYS[record.key];
           if (!existing || existing.sample) {
             DAYS[record.key] = incoming;
             added++;
             return;
           }
-          const existingSegments = existing.segments && existing.segments.length
-            ? existing.segments
-            : existing.content.map(text => ({ time: '', dim: projectDimKey(existing.main || 'happy'), text, kws: [] }));
-          const incomingSegments = incoming.segments && incoming.segments.length
-            ? incoming.segments
-            : incoming.content.map(text => ({ time: '', dim: projectDimKey(incoming.main || 'happy'), text, kws: [] }));
-          const seen = new Set();
-          existing.segments = existingSegments.concat(incomingSegments).filter(segment => {
-            const key = (segment.time || '') + '\n' + segment.text.trim();
-            if (seen.has(key)) return false;
-            seen.add(key);
-            return true;
-          });
-          existing.content = existing.segments.map(segment => segment.text);
-          existing.source = 'import';
-          merged++;
+          const result = mergeEntryRecord(existing, incoming);
+          if (result.changed) {
+            DAYS[record.key] = result.entry;
+            merged++;
+          } else {
+            unchanged++;
+          }
         });
-        return { added, merged };
+        return { added, merged, unchanged };
+      }
+      async function mergeBackupPhotos(photos) {
+        let added = 0, existing = 0, failed = 0;
+        for (const photo of photos || []) {
+          try {
+            const old = await getPhotoRecord(photo.id);
+            if (old) { existing++; continue; }
+            await putPhotoRecord({
+              id: String(photo.id),
+              dataUrl: photo.dataUrl,
+              width: Number(photo.width) || 0,
+              height: Number(photo.height) || 0,
+              createdAt: photo.createdAt || new Date().toISOString()
+            });
+            added++;
+          } catch (_) { failed++; }
+        }
+        return { added, existing, failed };
+      }
+      function mergeBackupSettings(payload) {
+        let tagsAdded = 0, birthdaysAdded = 0, weatherAdded = 0, weatherUpdated = 0;
+        const tagIds = new Set(CUSTOM_TAGS.map(tag => tag.id));
+        const tagNames = new Set(CUSTOM_TAGS.map(tag => normalizeMergeText(tag.name)));
+        (payload.customTags || []).forEach(tag => {
+          if (!tag || !tag.id || !String(tag.name || '').trim()) return;
+          const name = normalizeMergeText(tag.name);
+          if (tagIds.has(tag.id) || tagNames.has(name)) return;
+          CUSTOM_TAGS.push({ id: String(tag.id), name: String(tag.name).trim().slice(0, 6), color: normalizeColor(tag.color) || '#5f91c7' });
+          tagIds.add(tag.id);
+          tagNames.add(name);
+          tagsAdded++;
+        });
+        if (tagsAdded) saveCustomTags();
+        const birthdayKeys = new Set(BIRTHDAYS.map(item => [normalizeMergeText(item.name), item.date, item.calendar || 'solar'].join('|')));
+        (payload.birthdays || []).forEach(item => {
+          if (!item || !String(item.name || '').trim() || !BACKUP_DATE_RE.test(String(item.date || ''))) return;
+          const key = [normalizeMergeText(item.name), item.date, item.calendar || 'solar'].join('|');
+          if (birthdayKeys.has(key)) return;
+          BIRTHDAYS.push({ name: String(item.name).trim(), date: item.date, calendar: item.calendar === 'lunar' ? 'lunar' : 'solar' });
+          birthdayKeys.add(key);
+          birthdaysAdded++;
+        });
+        if (birthdaysAdded) {
+          try { localStorage.setItem(BIRTHDAYS_KEY, JSON.stringify(BIRTHDAYS)); } catch (_) {}
+        }
+        Object.entries(payload.dailyWeather || {}).forEach(([key, incoming]) => {
+          if (!BACKUP_DATE_RE.test(key) || !incoming || typeof incoming.text !== 'string') return;
+          const existing = DAILY_WEATHER[key];
+          if (!existing) {
+            DAILY_WEATHER[key] = cloneData(incoming);
+            weatherAdded++;
+            return;
+          }
+          const existingTime = Number(existing.updatedAt || 0), incomingTime = Number(incoming.updatedAt || 0);
+          if ((existing.provisional && !incoming.provisional) || incomingTime > existingTime) {
+            DAILY_WEATHER[key] = cloneData(incoming);
+            weatherUpdated++;
+          }
+        });
+        if (weatherAdded || weatherUpdated) saveDailyWeather();
+        const labels = payload.labels || {};
+        Object.entries(labels).forEach(([key, value]) => {
+          const dim = DIMS.find(item => item.key === key);
+          if (dim && typeof value === 'string' && value.trim()) dim.name = value.trim().slice(0, 6);
+        });
+        return { tagsAdded, birthdaysAdded, weatherAdded, weatherUpdated };
+      }
+      function applyBackupPreferences(preferences) {
+        if (!preferences || typeof preferences !== 'object') return false;
+        let changed = false;
+        if (preferences.theme && THEMES[preferences.theme]) {
+          applyTheme(preferences.theme);
+          changed = true;
+        }
+        if (Number.isInteger(preferences.fontLevel) && FONTS[preferences.fontLevel]) {
+          fontLevel = preferences.fontLevel;
+          try {
+            const prefs = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
+            localStorage.setItem(PREFS_KEY, JSON.stringify({ ...prefs, fontLevel }));
+          } catch (_) {}
+          changed = true;
+        }
+        return changed;
       }
 
       function openImport() {
@@ -5398,6 +5705,28 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       });
       $('#otdClose').addEventListener('click', closeOTD);
       $('#importBtn').addEventListener('click', openImport);
+      $('#exportBackupBtn').addEventListener('click', async () => {
+        const button = $('#exportBackupBtn');
+        if (button.disabled) return;
+        button.disabled = true;
+        button.textContent = '正在生成完整备份…';
+        try {
+          const backup = await buildCompleteBackup();
+          const result = await saveBackupFile(backup);
+          if (result.transport === 'cancelled') {
+            showToast('已取消导出');
+          } else {
+            const photoCount = backup.data.photos.length;
+            showToast('已导出 ' + Object.keys(backup.data.entries).length + ' 篇日记、' + photoCount + ' 张照片');
+          }
+        } catch (error) {
+          console.error('完整备份失败', error);
+          showToast('备份生成失败，请稍后再试');
+        } finally {
+          button.disabled = false;
+          button.textContent = '导出完整备份';
+        }
+      });
       $('#importClose').addEventListener('click', closeImport);
       $('#importText').addEventListener('input', refreshImportPreview);
       $('#pasteImportBtn').addEventListener('click', async () => {
@@ -5418,8 +5747,8 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       $('#importFile').addEventListener('change', event => {
         const file = event.target.files && event.target.files[0];
         if (!file) return;
-        if (file.size > 2 * 1024 * 1024) {
-          showToast('文件超过 2MB，请拆分后再导入');
+        if (file.size > 60 * 1024 * 1024) {
+          showToast('文件超过 60MB，请拆分后再导入');
           event.target.value = '';
           return;
         }
@@ -5432,20 +5761,42 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         reader.onerror = () => showToast('文件读取失败');
         reader.readAsText(file, 'utf-8');
       });
-      $('#importConfirm').addEventListener('click', () => {
+      $('#importConfirm').addEventListener('click', async () => {
         const records = state.importParsed || [];
         if (!records.length) return;
+        const backup = state.importBackup;
         const result = mergeImportedRecords(records);
+        let photoResult = { added: 0, existing: 0, failed: 0 };
+        let settingsResult = { tagsAdded: 0, birthdaysAdded: 0, weatherAdded: 0, weatherUpdated: 0 };
+        if (backup) {
+          const payload = backup.payload;
+          photoResult = await mergeBackupPhotos(payload.photos);
+          settingsResult = mergeBackupSettings(payload);
+          applyBackupPreferences(payload.preferences);
+          if (payload.samplesCleared) {
+            samplesCleared = true;
+            Object.keys(DAYS).forEach(key => { if (DAYS[key] && DAYS[key].sample) delete DAYS[key]; });
+          }
+        }
         saveEntries(false);
         const latest = records[records.length - 1].key;
         const date = parseDateKey(latest);
         currentYear = date.year;
         currentMonth = date.month;
+        refreshTagDependentViews();
         renderCalendar();
         closeImport();
+        $('#importText').value = '';
+        state.importParsed = [];
+        state.importBackup = null;
         state.sheetDate = latest;
         openSheet(latest);
-        showToast('已导入 ' + (result.added + result.merged) + ' 篇到对应日期');
+        if (backup) {
+          showToast('备份已合并：新增 ' + result.added + ' 篇，合并 ' + result.merged + ' 篇，跳过重复 ' + result.unchanged +
+            ' 篇；照片新增 ' + photoResult.added + ' 张' + (photoResult.failed ? '，失败 ' + photoResult.failed + ' 张' : ''));
+        } else {
+          showToast('导入完成：新增 ' + result.added + ' 篇，合并 ' + result.merged + ' 篇，跳过重复 ' + result.unchanged + ' 篇');
+        }
       });
       $('#tagClose').addEventListener('click', closeTagManager);
       $('#tagAdd').addEventListener('click', addCustomTag);
@@ -5515,7 +5866,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       }, 1200);
     })();
   </script>
-  <script src="./native-storage-sync.js?v=4"></script>
+  <script src="./native-storage-sync.js?v=5"></script>
 </div>
 
 </body>
