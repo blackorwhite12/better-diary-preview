@@ -1766,7 +1766,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.5.6（Build 55）</div>
+        <div class="app-version">叨叨日记 · v1.5.7（Build 56）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
@@ -2327,6 +2327,30 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           );
         });
       }
+      async function reverseGeocode(lat, lon) {
+        const providers = [
+          async () => {
+            const url = 'https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + encodeURIComponent(lat) +
+              '&longitude=' + encodeURIComponent(lon) + '&localityLanguage=zh';
+            const data = await fetchJsonWithTimeout(url, 5000);
+            return data && (data.city || data.locality || data.principalSubdivision);
+          },
+          async () => {
+            const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + encodeURIComponent(lat) +
+              '&lon=' + encodeURIComponent(lon) + '&accept-language=zh-CN';
+            const data = await fetchJsonWithTimeout(url, 5000);
+            const address = data && data.address || {};
+            return address.city || address.town || address.village || address.county || address.state;
+          }
+        ];
+        for (const provider of providers) {
+          try {
+            const value = String(await provider() || '').trim().replace(/市$/, '');
+            if (value) return value.slice(0, 12);
+          } catch (_) {}
+        }
+        return '';
+      }
       async function ipPlace() {
         const services = [
           ['https://freeipapi.com/api/json', data => data && { lat: data.latitude, lon: data.longitude, city: data.cityName }],
@@ -2343,7 +2367,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
             const lat = Number(data && data.lat);
             const lon = Number(data && data.lon);
             if (Number.isFinite(lat) && Number.isFinite(lon)) {
-              const city = nearestCity(lat, lon) || String(data.city || '').trim();
+              const city = nearestCity(lat, lon) || await reverseGeocode(lat, lon) || String(data.city || '').trim().replace(/市$/, '');
               return { city, lat, lon, source: 'ip' };
             }
           } catch (_) {}
@@ -2360,6 +2384,12 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           const gpsOrWait = gpsTask.then(place => place || new Promise(() => {}));
           let place = await Promise.race([gpsOrWait, wait(1800).then(() => ipTask)]);
           if (!place) place = await ipTask || await gpsTask;
+          if (place && !place.city) {
+            if (place.source === 'gps') {
+              const name = await reverseGeocode(Number(place.lat), Number(place.lon));
+              if (name) place = { ...place, city: name };
+            }
+          }
           if (place && !place.city) {
             const fallback = await ipTask;
             if (fallback && fallback.city) place = { ...place, city: fallback.city };
