@@ -1766,7 +1766,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.5.7（Build 56）</div>
+        <div class="app-version">叨叨日记 · v1.5.8（Build 57）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
@@ -2909,7 +2909,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const charWrap = t => Array.from(t).map((c, i) => '<span class="ch" style="--i:' + Math.min(i, 40) + '">' + (c === ' ' ? '&nbsp;' : esc(c)) + '</span>').join('');
 
-      let state = { screen: 'calendar', filter: null, tagFilter: null, searchScope: null, activeDate: todayKey, listening: false, step: 0, timer: null, transcript: '', spoken: [], justWritten: false };
+      let state = { screen: 'calendar', filter: null, tagFilter: null, searchScope: null, activeDate: todayKey, listening: false, step: 0, timer: null, transcript: '', spoken: [], justWritten: false, nativeMode: false, nativeManualStop: false, nativeFinalizeTimer: null, nativeStartedAt: 0, nativeKey: '' };
 
       const sortedDates = () => Object.keys(DAYS).sort((a, b) => a - b);
       const entry = key => DAYS[key] || (DAYS[key] = { wd: weekdayOf(key), wx: '', loc: '', locSource: '', main: null, sub: null, kws: [], content: [] });
@@ -4987,7 +4987,9 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       }
 
       function resetMicUI() {
-        state.listening = false; state.step = 0; state.spoken = []; state.transcript = '';
+        clearTimeout(state.nativeFinalizeTimer);
+        state.listening = false; state.nativeMode = false; state.nativeManualStop = false;
+        state.nativeFinalizeTimer = null; state.step = 0; state.spoken = []; state.transcript = '';
         clearInterval(state.timer);
         $('#contentArea').classList.remove('is-listening');
         $('#micBtn').classList.remove('listening');
@@ -5008,6 +5010,25 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       const NativeSpeech = window.capacitorSpeechRecognition && window.capacitorSpeechRecognition.SpeechRecognition;
       let nativeSpeechBound = false;
 
+      function normalizeNativeSpeechText(text) {
+        let value = String(text || '').replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').trim();
+        value = value.replace(/([\u3400-\u9fff])\s+(?=[\u3400-\u9fff])/g, '$1');
+        value = value.replace(/\s+([，。！？；：、])/g, '$1');
+        if (value && !/[。！？!?]$/.test(value)) value += '。';
+        return value;
+      }
+      function nativeSpeechParagraphs(text) {
+        const normalized = normalizeNativeSpeechText(text).replace(/\n+/g, '。').replace(/。{2,}/g, '。');
+        if (!normalized) return [];
+        return (normalized.match(/[^。！？!?]+[。！？!?]+|[^。！？!?]+$/g) || [normalized])
+          .map(part => normalizeNativeSpeechText(part)).filter(Boolean);
+      }
+      function scheduleNativeFinalize(manual, delay) {
+        if (!state.nativeMode) return;
+        clearTimeout(state.nativeFinalizeTimer);
+        state.nativeFinalizeTimer = setTimeout(() => finishNativeListening(!!manual), delay);
+      }
+
       async function prepareNativeSpeech() {
         if (!NativeSpeech || !window.Capacitor || !window.Capacitor.isNativePlatform || !window.Capacitor.isNativePlatform()) return false;
         const available = await NativeSpeech.available();
@@ -5017,47 +5038,66 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         if (!nativeSpeechBound) {
           nativeSpeechBound = true;
           await NativeSpeech.addListener('partialResults', data => {
-            if (!state.listening) return;
-            state.transcript = ((data.matches || [])[0] || '').trim();
+            if (!state.nativeMode) return;
+            const candidate = ((data.matches || []).find(text => String(text || '').trim()) || '').trim();
+            if (!candidate) return;
+            state.transcript = candidate;
             $('#transcript').textContent = state.transcript || '正在听…';
-            updateListenText();
+            if (state.nativeManualStop || data.isFinal) {
+              $('#listenText').textContent = '正在整理最后几个字…';
+            } else {
+              updateListenText();
+            }
           });
           await NativeSpeech.addListener('listeningState', data => {
-            if (data.status === 'stopped' && state.listening && state.nativeMode) finishNativeListening(false);
+            if (data.status === 'stopped' && state.nativeMode) {
+              scheduleNativeFinalize(state.nativeManualStop, state.nativeManualStop ? 800 : 350);
+            }
           });
         }
         return true;
       }
 
       function finishNativeListening(manual) {
-        if (!state.listening) return;
+        if (!state.nativeMode) return;
+        clearTimeout(state.nativeFinalizeTimer);
+        state.nativeFinalizeTimer = null;
         state.listening = false;
         state.nativeMode = false;
+        state.nativeManualStop = false;
         clearInterval(state.timer);
         $('#micBtn').classList.remove('listening');
         $('#listenBar').hidden = true;
-        const text = state.transcript.trim();
-        if (!text) {
+        const text = normalizeNativeSpeechText(state.transcript);
+        const paragraphs = nativeSpeechParagraphs(text);
+        if (!text || !paragraphs.length) {
           resetMicUI();
-          showToast('没有听清，请靠近麦克风再试一次');
+          showToast('没有听清，已保留原日记，请靠近麦克风再试一次');
           return;
         }
-        const e = entry(state.activeDate);
+        const key = state.nativeKey || state.activeDate;
+        const e = entry(key);
         const priorContent = (e.content || []).filter(Boolean).slice();
-        const paragraphs = text.split(/(?<=[。！？!?])|\n+/).map(part => part.trim()).filter(Boolean);
-        paragraphs.forEach(paragraph => {
-          if (!e.content.includes(paragraph)) e.content.push(paragraph);
-        });
         if (!Array.isArray(e.segments) || !e.segments.length) e.segments = segmentsFromContent(priorContent, e.main);
         const nowTime = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
-        e.segments.push({ time: nowTime, dim: inferImportDimension(text), text, kws: [] });
-        e.main = inferImportDimension(text);
-        e.highlight = extractTextHighlight(text);
-        e.highlightSource = 'ai';
+        paragraphs.forEach((paragraph, index) => {
+          e.segments.push({ time: index === 0 ? nowTime : '', dim: inferImportDimension(paragraph), text: paragraph, kws: [] });
+        });
+        e.content = priorContent.concat(paragraphs);
+        e.kws = e.segments.reduce((items, segment) => items.concat(segment.kws || []), []);
+        if (!e.main) e.main = inferImportDimension(text);
+        if (e.highlightSource !== 'manual') {
+          e.highlight = extractTextHighlight(text);
+          e.highlightSource = 'ai';
+        }
+        markEntryWritten(e, key);
         saveEntries(false);
-        renderDiary(state.activeDate, { scrollEnd: true });
-        stampSeal();
-        showToast(manual ? '已结束 · 日记已保存到本机' : '已自动分段并保存到本机');
+        if (state.screen === 'diary' && state.activeDate === key) {
+          renderDiary(key, { scrollEnd: true });
+          stampSeal();
+        }
+        const seconds = Math.max(0, Math.round((Date.now() - state.nativeStartedAt) / 1000));
+        showToast((manual ? '已结束' : '已自动结束') + ' · ' + paragraphs.length + ' 段语音已写入日记' + (seconds ? '（' + seconds + ' 秒）' : ''));
       }
 
       async function startNativeListening() {
@@ -5068,6 +5108,11 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           }
           state.listening = true;
           state.nativeMode = true;
+          state.nativeManualStop = false;
+          state.nativeStartedAt = Date.now();
+          state.nativeKey = state.activeDate;
+          clearTimeout(state.nativeFinalizeTimer);
+          state.nativeFinalizeTimer = null;
           state.step = 0;
           state.spoken = [];
           state.transcript = '';
@@ -5103,6 +5148,10 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
 
       async function startListening() {
         if (state.listening) return;
+        if (state.nativeMode) {
+          showToast('正在保存刚才的语音，请稍等一下');
+          return;
+        }
         if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
           await startNativeListening();
           return;
@@ -5145,9 +5194,16 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       async function stopListening(manual) {
         if (!state.listening) return;
         if (state.nativeMode && NativeSpeech) {
+          state.listening = false;
+          state.nativeManualStop = true;
+          $('#micBtn').classList.remove('listening');
+          $('#listenText').textContent = '正在整理最后几个字…';
+          $('#micHint').textContent = '正在确认最终识别结果，马上保存';
+          clearTimeout(state.nativeFinalizeTimer);
+          state.nativeFinalizeTimer = setTimeout(() => finishNativeListening(manual), 1100);
           try { await NativeSpeech.stop(); } catch (_) {}
           playCue('stop');
-          setTimeout(() => finishNativeListening(manual), 180);
+          scheduleNativeFinalize(manual, 900);
           return;
         }
         state.listening = false;
