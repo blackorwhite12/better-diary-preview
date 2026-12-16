@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T00:56:52Z",
+  "generatedAt": "2026-12-16T01:04:07Z",
   "center": {
     "city": "杭州",
     "lat": 30.132454,
@@ -9,7 +9,7 @@
   "forecast": {
     "latitude": 30.123022,
     "longitude": 120.07009,
-    "generationtime_ms": 0.5162954330444336,
+    "generationtime_ms": 0.4347562789916992,
     "utc_offset_seconds": 28800,
     "timezone": "Asia/Shanghai",
     "timezone_abbreviation": "GMT+8",
