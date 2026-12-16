@@ -125,7 +125,6 @@
     watchStorageChanges();
     if (!remote) await mirrorToNative();
     else scheduleMirror();
-    console.info('叨叨日记原生存储同步已启动', { remote });
   }
 
   init().catch(error => {

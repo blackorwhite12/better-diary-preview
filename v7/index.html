@@ -642,11 +642,12 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       display: flex; align-items: center; justify-content: center;
     }
     #diary-mock .import-btn {
-      width: 30px; height: 30px; border-radius: 50%; border: none; cursor: pointer;
-      background: rgba(120, 100, 70, .10); color: var(--ink);
-      display: flex; align-items: center; justify-content: center;
+      width: auto; height: 30px; padding: 0 9px 0 7px; border-radius: 999px; border: none; cursor: pointer;
+      background: color-mix(in srgb, var(--gold) 16%, transparent); color: var(--ink);
+      display: flex; align-items: center; justify-content: center; gap: 4px;
+      font: 600 10px/1 inherit; white-space: nowrap;
     }
-    #diary-mock .import-btn i { width: 15px; height: 15px; }
+    #diary-mock .import-btn i { width: 14px; height: 14px; }
     #diary-mock .streak {
       display: inline-flex; align-items: center; gap: 2px;
       font-size: 12px; font-weight: 600; color: var(--ink);
@@ -906,6 +907,54 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       color: var(--ink); font: 600 12px/1 inherit; cursor: pointer;
     }
     #diary-mock .backup-export:disabled { opacity: .5; cursor: default; }
+    #diary-mock .backup-insight {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-top: 8px; padding-top: 8px; border-top: 1px dashed color-mix(in srgb, var(--gold) 35%, var(--line));
+      font-size: 10px; line-height: 1.45; color: var(--ink-soft);
+    }
+    #diary-mock .backup-insight-text { min-width: 0; flex: 1; }
+    #diary-mock .backup-diag-btn {
+      flex: 0 0 auto; border: 1px solid var(--line); border-radius: 9px; padding: 4px 7px;
+      background: transparent; color: var(--ink-soft); font: 10px/1.2 inherit; cursor: pointer;
+    }
+    #diary-mock .onboarding {
+      position: absolute; inset: 0; z-index: 120; padding: 22px 18px;
+      display: flex; align-items: center; justify-content: center;
+      background: color-mix(in srgb, var(--paper) 76%, transparent); backdrop-filter: blur(10px);
+    }
+    #diary-mock .onboarding[hidden] { display: none; }
+    #diary-mock .onboarding-card {
+      width: 100%; max-width: 310px; position: relative; box-sizing: border-box;
+      padding: 24px 20px 18px; border-radius: 26px; text-align: center;
+      background: var(--paper); color: var(--ink);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 35%, var(--line)), 0 20px 50px rgba(45, 32, 15, .22);
+    }
+    #diary-mock .onboarding-skip {
+      position: absolute; top: 12px; right: 14px; border: none; background: transparent;
+      color: var(--ink-soft); font: 11px/1.2 inherit; cursor: pointer; padding: 5px;
+    }
+    #diary-mock .onboarding-icon {
+      width: 68px; height: 68px; margin: 2px auto 12px; border-radius: 22px;
+      display: grid; place-items: center; font-size: 34px;
+      background: color-mix(in srgb, var(--gold) 18%, var(--paper-deep));
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 35%, transparent);
+    }
+    #diary-mock .onboarding-step { font-size: 10px; letter-spacing: .12em; color: var(--gold); font-weight: 700; }
+    #diary-mock .onboarding h3 { margin: 7px 0 8px; font-size: 19px; line-height: 1.3; }
+    #diary-mock .onboarding p { margin: 0 auto; max-width: 250px; min-height: 66px; font-size: 12px; line-height: 1.75; color: var(--ink-soft); }
+    #diary-mock .onboarding-dots { display: flex; justify-content: center; gap: 6px; margin: 15px 0 16px; }
+    #diary-mock .onboarding-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line); transition: width .2s, background .2s; }
+    #diary-mock .onboarding-dots i.on { width: 18px; border-radius: 999px; background: var(--gold); }
+    #diary-mock .onboarding-actions { display: flex; gap: 8px; }
+    #diary-mock .onboarding-actions button {
+      flex: 1; height: 40px; border-radius: 13px; cursor: pointer; font: 600 13px/1 inherit;
+    }
+    #diary-mock .onboarding-prev { border: 1px solid var(--line); background: transparent; color: var(--ink-soft); }
+    #diary-mock .onboarding-prev:disabled { opacity: .3; cursor: default; }
+    #diary-mock .onboarding-next {
+      border: none; color: #4a3215; background: linear-gradient(135deg, #eed9a8, #d8ad5f);
+      box-shadow: 0 6px 16px rgba(180, 135, 60, .28);
+    }
     #diary-mock .import-file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
     #diary-mock .import-text {
       width: 100%; box-sizing: border-box; min-height: 155px; max-height: 34vh; margin-top: 10px;
@@ -1749,7 +1798,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         <div class="cal-head" id="calHead">
           <span class="cal-side">
             <button type="button" class="theme-btn" id="themeBtn" aria-label="切换主题"><span id="themeEmoji">🌸</span></button>
-            <button type="button" class="import-btn" id="importBtn" aria-label="导入旧日记" title="导入旧日记"><i data-lucide="file-up"></i></button>
+            <button type="button" class="import-btn" id="importBtn" aria-label="备份与恢复" title="备份与恢复"><i data-lucide="archive-restore"></i><span>备份</span></button>
           </span>
           <h2 id="monthTitle"><span class="cal-title"><span id="yearEdit" data-edit="year" title="长按 2 秒自定义年份">2026年</span> <span id="monthEdit" data-edit="month" title="长按 2 秒自定义月份">8月</span></span></h2>
           <div class="nav">
@@ -1766,7 +1815,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.5.8（Build 57）</div>
+        <div class="app-version">叨叨日记 · v1.6.0（Build 58）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
@@ -1936,6 +1985,10 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
             <div class="backup-panel-title">完整备份</div>
             <div class="backup-panel-copy">包含全部真实日记、本机照片、天气记录、主题字号、事件标记和生日。重复恢复同一份备份会自动合并，不会重复添加内容。</div>
             <button type="button" class="backup-export" id="exportBackupBtn">导出完整备份</button>
+            <div class="backup-insight">
+              <span class="backup-insight-text" id="backupInsight">本机统计仅保存在这台手机</span>
+              <button type="button" class="backup-diag-btn" id="exportDiagnosticsBtn">导出诊断</button>
+            </div>
           </div>
           <div class="import-note">恢复完整备份：选择下方文件，或把备份文件内容粘贴到文本框。导入旧日记：从备忘录复制正文，或在文件 App 选择文本文件；每篇需要有完整日期，例如“2024年3月5日”。</div>
           <div class="import-actions">
@@ -1975,21 +2028,27 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <div class="share-top"><span id="shareDate">8月9日 · 今天</span><span class="share-seal">已存</span></div>
           <div class="share-dots" id="shareDots"></div>
           <div class="share-text" id="shareText"></div>
-          <button type="button" class="share-action" id="shareAction">分享到朋友圈（演示）</button>
+          <button type="button" class="share-action" id="shareAction">分享这一天</button>
           <button type="button" class="share-close" id="shareClose">关闭</button>
         </div>
       </div>
 
-      <div class="toast" id="toast"></div>
-    </div>
-
-    <div class="soundlab">
-      <p class="soundlab-title">提示音试听</p>
-      <div class="sound-row">
-        <button type="button" class="sound-btn" id="playStart">开始 · 上行叮</button>
-        <button type="button" class="sound-btn" id="playStop">结束 · 下行叮咚</button>
-        <button type="button" class="sound-btn" id="playError">中断 · 警示音</button>
+      <div class="onboarding" id="onboarding" hidden>
+        <div class="onboarding-card" role="dialog" aria-modal="true" aria-labelledby="onboardingTitle">
+          <button type="button" class="onboarding-skip" id="onboardingSkip">跳过</button>
+          <div class="onboarding-icon" id="onboardingIcon">🎙️</div>
+          <div class="onboarding-step" id="onboardingStep">1 / 4</div>
+          <h3 id="onboardingTitle">按一下，说下今天</h3>
+          <p id="onboardingText"></p>
+          <div class="onboarding-dots" id="onboardingDots"></div>
+          <div class="onboarding-actions">
+            <button type="button" class="onboarding-prev" id="onboardingPrev">上一步</button>
+            <button type="button" class="onboarding-next" id="onboardingNext">下一步</button>
+          </div>
+        </div>
       </div>
+
+      <div class="toast" id="toast"></div>
     </div>
   </div>
 
@@ -2269,15 +2328,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         });
         return best && best.distance <= 140 ? best.name : '';
       }
-      function recordWeatherDebug(info) {
-        try {
-          localStorage.setItem('better-diary-weather-debug-v1', JSON.stringify({ ...info, at: Date.now() }));
-        } catch (_) {}
-      }
       async function fetchJsonWithTimeout(url, timeout = 8000) {
-        const started = Date.now();
-        let host = '';
-        try { host = new URL(url).hostname; } catch (_) {}
         const cap = window.Capacitor;
         if (cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform()) {
           try {
@@ -2290,10 +2341,8 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
             let data = response.data;
             if (typeof data === 'string') data = JSON.parse(data);
             if (!data || typeof data !== 'object') throw new Error('empty response');
-            recordWeatherDebug({ ok: true, transport: 'native', host, status: response.status, ms: Date.now() - started });
             return data;
           } catch (error) {
-            recordWeatherDebug({ ok: false, transport: 'native', host, error: String(error && error.message || error), ms: Date.now() - started });
           }
         }
         const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -2302,10 +2351,8 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           const response = await fetch(url, { cache: 'no-store', signal: controller ? controller.signal : undefined });
           if (!response.ok) throw new Error('HTTP ' + response.status);
           const data = await response.json();
-          recordWeatherDebug({ ok: true, transport: 'web', host, status: response.status, ms: Date.now() - started });
           return data;
         } catch (error) {
-          recordWeatherDebug({ ok: false, transport: 'web', host, error: String(error && error.message || error), ms: Date.now() - started });
           throw error;
         } finally {
           clearTimeout(timer);
@@ -2729,6 +2776,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           if (!place || !Number.isFinite(Number(place.lat)) || !Number.isFinite(Number(place.lon))) place = lastKnownPlace();
           if (!place || !Number.isFinite(place.lat) || !Number.isFinite(place.lon)) {
             dailyWeatherStatus = 'error';
+            trackEvent('weather_sync_failed');
             return;
           }
           const records = await fetchDailyWeatherRecords(place.lat, place.lon, missing);
@@ -2738,6 +2786,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           });
           if (Object.keys(records || {}).length) {
             dailyWeatherStatus = 'done';
+            trackEvent('weather_sync_success');
             saveDailyWeather();
             const todayEntry = DAYS[todayKey];
             const todayWeather = DAILY_WEATHER[todayKey];
@@ -2751,8 +2800,9 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
             }
           } else {
             dailyWeatherStatus = 'error';
+            trackEvent('weather_sync_failed');
           }
-        })().catch(() => { dailyWeatherStatus = 'error'; }).finally(() => {
+        })().catch(() => { dailyWeatherStatus = 'error'; trackEvent('weather_sync_failed'); }).finally(() => {
           dailyWeatherRequest = null;
           if (state.sheetDate) renderSheetWeather(state.sheetDate);
           if (state.screen === 'diary' && state.activeDate) updateDiaryMeta(state.activeDate);
@@ -2806,6 +2856,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
             currentEntry.wxLoc = currentEntry.loc;
             currentEntry.wxPlace = placeKey;
             saveEntries(false);
+            trackEvent('weather_snapshot_saved');
             if (state.screen === 'diary' && state.activeDate === key) updateDiaryMeta(key);
             if (state.sheetDate === key) renderSheetWeather(key);
           }
@@ -2910,6 +2961,174 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       const charWrap = t => Array.from(t).map((c, i) => '<span class="ch" style="--i:' + Math.min(i, 40) + '">' + (c === ' ' ? '&nbsp;' : esc(c)) + '</span>').join('');
 
       let state = { screen: 'calendar', filter: null, tagFilter: null, searchScope: null, activeDate: todayKey, listening: false, step: 0, timer: null, transcript: '', spoken: [], justWritten: false, nativeMode: false, nativeManualStop: false, nativeFinalizeTimer: null, nativeStartedAt: 0, nativeKey: '' };
+
+      const OBSERVABILITY_KEY = 'better-diary-observability-v1';
+      const ONBOARDING_KEY = 'better-diary-onboarding-v1';
+      function newInstallId() {
+        try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (_) {}
+        return 'local-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+      }
+      function loadObservability() {
+        const fallback = {
+          version: 1, installId: newInstallId(), firstOpenAt: new Date().toISOString(), lastOpenAt: '',
+          sessions: 0, activeDates: [], counters: {}, issues: [], lastBackupAt: ''
+        };
+        try {
+          const saved = JSON.parse(localStorage.getItem(OBSERVABILITY_KEY) || 'null');
+          if (!saved || typeof saved !== 'object') return fallback;
+          return {
+            ...fallback, ...saved,
+            counters: saved.counters && typeof saved.counters === 'object' ? saved.counters : {},
+            activeDates: Array.isArray(saved.activeDates) ? saved.activeDates : [],
+            issues: Array.isArray(saved.issues) ? saved.issues : []
+          };
+        } catch (_) { return fallback; }
+      }
+      let observability = loadObservability();
+      function saveObservability() {
+        try { localStorage.setItem(OBSERVABILITY_KEY, JSON.stringify(observability)); } catch (_) {}
+      }
+      function trackEvent(name, amount = 1) {
+        try {
+          observability.counters[name] = (Number(observability.counters[name]) || 0) + amount;
+          saveObservability();
+          renderBackupInsight();
+        } catch (_) {}
+      }
+      function recordDiagnosticIssue(type, error) {
+        try {
+          const raw = error && (error.stack || error.message || error.reason || error.error) || error || '未知错误';
+          const message = String(raw && raw.message || raw).replace(/\s+/g, ' ').trim().slice(0, 180);
+          observability.issues.push({
+            type, message, at: new Date().toISOString(),
+            appVersion: (document.querySelector('.app-version') || {}).textContent || ''
+          });
+          observability.issues = observability.issues.slice(-30);
+          observability.counters['issue_' + type] = (Number(observability.counters['issue_' + type]) || 0) + 1;
+          saveObservability();
+          renderBackupInsight();
+        } catch (_) {}
+      }
+      function initObservability() {
+        const now = new Date();
+        const key = dateKeyOf(now.getFullYear(), now.getMonth(), now.getDate());
+        observability.sessions = (Number(observability.sessions) || 0) + 1;
+        observability.lastOpenAt = now.toISOString();
+        if (!observability.activeDates.includes(key)) observability.activeDates.push(key);
+        observability.activeDates = observability.activeDates.sort().slice(-180);
+        observability.counters.app_open = (Number(observability.counters.app_open) || 0) + 1;
+        saveObservability();
+        window.addEventListener('error', event => recordDiagnosticIssue('error', event.error || event.message));
+        window.addEventListener('unhandledrejection', event => recordDiagnosticIssue('promise', event.reason));
+      }
+      function cleanupLegacyDebugData() {
+        try { localStorage.removeItem('better-diary-weather-debug-v1'); } catch (_) {}
+      }
+      function shortBackupTime(value) {
+        const date = value ? new Date(value) : null;
+        if (!date || !Number.isFinite(date.getTime())) return '未备份';
+        const now = new Date();
+        if (dateKeyOf(date.getFullYear(), date.getMonth(), date.getDate()) === todayKey) {
+          return '今天 ' + pad2(date.getHours()) + ':' + pad2(date.getMinutes());
+        }
+        return (date.getMonth() + 1) + '月' + date.getDate() + '日';
+      }
+      function renderBackupInsight() {
+        const el = $('#backupInsight');
+        if (!el) return;
+        const diaryCount = Object.keys(DAYS).filter(key => isRealEntry(DAYS[key])).length;
+        const issueCount = observability.issues.length;
+        el.textContent = '本机使用 ' + observability.activeDates.length + ' 天 · ' + diaryCount + ' 篇日记 · 上次备份 ' +
+          shortBackupTime(observability.lastBackupAt) + (issueCount ? ' · 异常 ' + issueCount : '');
+      }
+      async function saveJsonFile(filename, data) {
+        const text = JSON.stringify(data, null, 2);
+        const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+        const file = typeof File === 'function' ? new File([blob], filename, { type: 'application/json' }) : null;
+        if (file && navigator.share && navigator.canShare) {
+          try {
+            if (navigator.canShare({ files: [file] })) {
+              await navigator.share({ files: [file], title: filename });
+              return 'share';
+            }
+          } catch (error) {
+            if (error && error.name === 'AbortError') return 'cancelled';
+          }
+        }
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        setTimeout(() => { URL.revokeObjectURL(url); link.remove(); }, 1500);
+        return 'download';
+      }
+      async function exportDiagnostics() {
+        let photoCount = 0;
+        try { photoCount = (await getAllPhotoRecords()).length; } catch (_) {}
+        const now = new Date();
+        const stamp = now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate()) + '-' + pad2(now.getHours()) + pad2(now.getMinutes());
+        const diagnostics = {
+          format: 'daodao-diagnostics', version: 1, generatedAt: now.toISOString(),
+          appVersion: ($('.app-version') || {}).textContent || '',
+          platform: window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() ? 'native' : 'web',
+          metrics: observability,
+          localSummary: {
+            diaryEntries: Object.keys(DAYS).filter(key => isRealEntry(DAYS[key])).length,
+            storedPhotos: photoCount,
+            weatherDays: Object.keys(DAILY_WEATHER).length
+          }
+        };
+        const result = await saveJsonFile('叨叨日记-匿名诊断-' + stamp + '.json', diagnostics);
+        if (result !== 'cancelled') trackEvent('diagnostics_exported');
+        showToast(result === 'cancelled' ? '已取消导出诊断' : '匿名诊断已导出，不包含日记正文和照片');
+      }
+
+      const ONBOARDING_SLIDES = [
+        { icon: '🎙️', title: '按一下，说下今天', text: '点“说日记”或写日记页的麦克风，直接开口说。识别结果会实时出现，停止后自动整理成段；也可以用键盘、手写或其他输入法。' },
+        { icon: '🗓️', title: '每天的颜色和故事，都留在日历上', text: '给一天标上情绪颜色、关键事、照片或“上学”等事件标记。翻回日历，就能看见自己的日子。' },
+        { icon: '🌦️', title: '天气跟着你的真实位置走', text: '到达不同城市时自动识别当地天气和气温。写日记时锁定当天实际查询结果；没有日记的日期也保留每日天气。' },
+        { icon: '🔒', title: '日记只存在这台手机里', text: '日记和照片不上传服务器。换手机、重装或清理前，点左上角“备份”导出完整备份；恢复时自动合并并跳过重复内容。' }
+      ];
+      let onboardingIndex = 0;
+      function renderOnboarding() {
+        const slide = ONBOARDING_SLIDES[onboardingIndex];
+        $('#onboardingIcon').textContent = slide.icon;
+        $('#onboardingStep').textContent = (onboardingIndex + 1) + ' / ' + ONBOARDING_SLIDES.length;
+        $('#onboardingTitle').textContent = slide.title;
+        $('#onboardingText').textContent = slide.text;
+        $('#onboardingDots').innerHTML = ONBOARDING_SLIDES.map((_, index) => '<i class="' + (index === onboardingIndex ? 'on' : '') + '"></i>').join('');
+        $('#onboardingPrev').disabled = onboardingIndex === 0;
+        $('#onboardingNext').textContent = onboardingIndex === ONBOARDING_SLIDES.length - 1 ? '开始写日记' : '下一步';
+      }
+      function hasExistingUserData() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+          if (!saved || typeof saved !== 'object') return false;
+          const entries = saved.entries && typeof saved.entries === 'object' ? Object.keys(saved.entries) : [];
+          return entries.length > 0 || !!saved.samplesCleared || !!localStorage.getItem('better-diary-remote-import-v4');
+        } catch (_) { return true; }
+      }
+      function finishOnboarding(skipped) {
+        $('#onboarding').hidden = true;
+        try {
+          localStorage.setItem(ONBOARDING_KEY, JSON.stringify({ version: 1, completedAt: new Date().toISOString(), skipped: !!skipped }));
+        } catch (_) {}
+        trackEvent(skipped ? 'onboarding_skipped' : 'onboarding_completed');
+      }
+      function maybeStartOnboarding() {
+        try { if (localStorage.getItem(ONBOARDING_KEY)) return; } catch (_) {}
+        if (hasExistingUserData()) {
+          try { localStorage.setItem(ONBOARDING_KEY, JSON.stringify({ version: 1, migratedExistingUser: true, at: new Date().toISOString() })); } catch (_) {}
+          return;
+        }
+        onboardingIndex = 0;
+        renderOnboarding();
+        $('#onboarding').hidden = false;
+        trackEvent('onboarding_viewed');
+      }
 
       const sortedDates = () => Object.keys(DAYS).sort((a, b) => a - b);
       const entry = key => DAYS[key] || (DAYS[key] = { wd: weekdayOf(key), wx: '', loc: '', locSource: '', main: null, sub: null, kws: [], content: [] });
@@ -5092,6 +5311,8 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         }
         markEntryWritten(e, key);
         saveEntries(false);
+        trackEvent('voice_completed');
+        trackEvent('voice_paragraphs', paragraphs.length);
         if (state.screen === 'diary' && state.activeDate === key) {
           renderDiary(key, { scrollEnd: true });
           stampSeal();
@@ -5137,9 +5358,12 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
             popup: false
           });
           playCue('start');
+          trackEvent('voice_started');
           return true;
         } catch (err) {
           console.error(err);
+          recordDiagnosticIssue('voice', err);
+          trackEvent('voice_failed');
           resetMicUI();
           showToast('语音识别暂时不可用，请检查麦克风权限');
           return false;
@@ -5726,7 +5950,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         e.content = $('#contentArea').innerText.split('\n').map(s => s.trim()).filter(Boolean);
         e.segments = null;
         refreshEntryLocationFromText(e);
-        markEntryWritten(e, state.activeDate);
+        if (markEntryWritten(e, state.activeDate)) trackEvent('entry_first_manual');
         requestEntryWeather(state.activeDate);
         updateDiaryMeta(state.activeDate);
         scheduleSave();
@@ -5803,6 +6027,9 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
             showToast('已取消导出');
           } else {
             const photoCount = backup.data.photos.length;
+            observability.lastBackupAt = new Date().toISOString();
+            trackEvent('backup_exported');
+            renderBackupInsight();
             showToast('已导出 ' + Object.keys(backup.data.entries).length + ' 篇日记、' + photoCount + ' 张照片');
           }
         } catch (error) {
@@ -5813,6 +6040,28 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           button.textContent = '导出完整备份';
         }
       });
+      $('#exportDiagnosticsBtn').addEventListener('click', async () => {
+        const button = $('#exportDiagnosticsBtn');
+        if (button.disabled) return;
+        button.disabled = true;
+        try { await exportDiagnostics(); }
+        catch (error) { recordDiagnosticIssue('diagnostics', error); showToast('诊断信息导出失败'); }
+        finally { button.disabled = false; }
+      });
+      $('#onboardingPrev').addEventListener('click', () => {
+        if (onboardingIndex <= 0) return;
+        onboardingIndex--;
+        renderOnboarding();
+      });
+      $('#onboardingNext').addEventListener('click', () => {
+        if (onboardingIndex >= ONBOARDING_SLIDES.length - 1) {
+          finishOnboarding(false);
+          return;
+        }
+        onboardingIndex++;
+        renderOnboarding();
+      });
+      $('#onboardingSkip').addEventListener('click', () => finishOnboarding(true));
       $('#importClose').addEventListener('click', closeImport);
       $('#importText').addEventListener('input', refreshImportPreview);
       $('#pasteImportBtn').addEventListener('click', async () => {
@@ -5878,9 +6127,13 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         state.sheetDate = latest;
         openSheet(latest);
         if (backup) {
+          trackEvent('backup_restored');
+          trackEvent('backup_entries_added', result.added);
+          trackEvent('backup_entries_merged', result.merged);
           showToast('备份已合并：新增 ' + result.added + ' 篇，合并 ' + result.merged + ' 篇，跳过重复 ' + result.unchanged +
             ' 篇；照片新增 ' + photoResult.added + ' 张' + (photoResult.failed ? '，失败 ' + photoResult.failed + ' 张' : ''));
         } else {
+          trackEvent('legacy_import_completed');
           showToast('导入完成：新增 ' + result.added + ' 篇，合并 ' + result.merged + ' 篇，跳过重复 ' + result.unchanged + ' 篇');
         }
       });
@@ -5914,23 +6167,40 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       });
       $('#shareBtn').addEventListener('click', openShare);
       $('#shareClose').addEventListener('click', closeShare);
-      $('#shareAction').addEventListener('click', () => { closeShare(); showToast('已生成分享卡片，去朋友圈晒一晒（演示）'); });
-      $('#playStart').addEventListener('click', () => playCue('start'));
+      $('#shareAction').addEventListener('click', async () => {
+        const text = $('#shareDate').textContent + '\n' + $('#shareText').textContent + '\n—— 来自叨叨日记';
+        try {
+          if (navigator.share) {
+            await navigator.share({ title: '叨叨日记', text });
+            closeShare();
+            showToast('分享面板已打开');
+            return;
+          }
+          await navigator.clipboard.writeText(text);
+          closeShare();
+          showToast('这一天的文字已复制，可以粘贴分享');
+        } catch (error) {
+          if (error && error.name === 'AbortError') return;
+          showToast('暂时无法打开分享，请稍后再试');
+        }
+      });
       $('#sWeather').addEventListener('click', () => {
         if (dailyWeatherStatus !== 'error' || dailyWeatherRequest) return;
         dailyWeatherStatus = 'idle';
         requestDailyWeatherBackfill();
         if (state.sheetDate) renderSheetWeather(state.sheetDate);
       });
-      $('#playStop').addEventListener('click', () => playCue('stop'));
-      $('#playError').addEventListener('click', () => playCue('error'));
 
       const removedInitialSamples = pruneSampleEntriesIfNeeded();
+      cleanupLegacyDebugData();
+      initObservability();
       applyTheme(theme);
       requestDailyWeatherBackfill();
       if (removedInitialSamples) saveEntries(false);
       renderVis();
       icons();
+      renderBackupInsight();
+      maybeStartOnboarding();
       window.addEventListener('pagehide', () => saveEntries(false));
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) {
