@@ -2690,6 +2690,16 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           if (Object.keys(records || {}).length) {
             dailyWeatherStatus = 'done';
             saveDailyWeather();
+            const todayEntry = DAYS[todayKey];
+            const todayWeather = DAILY_WEATHER[todayKey];
+            if (todayEntry && todayEntry.wxKind === 'written' && todayEntry.wxVersion !== 3 && todayWeather) {
+              todayEntry.wx = todayWeather.text;
+              todayEntry.wxSummary = todayWeather.summary;
+              todayEntry.wxVersion = 3;
+              todayEntry.wxLoc = todayWeather.loc;
+              todayEntry.wxFetchedAt = Date.now();
+              saveEntries(false);
+            }
           } else {
             dailyWeatherStatus = 'error';
           }
