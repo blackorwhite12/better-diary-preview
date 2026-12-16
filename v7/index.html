@@ -1752,7 +1752,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.5.3（Build 52）</div>
+        <div class="app-version">叨叨日记 · v1.5.4（Build 53）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
@@ -2573,6 +2573,11 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         return { summary, temp, text: summary + ' ' + temp + '°C' };
       }
       async function fetchWrittenSnapshot(lat, lon, key, writtenAt) {
+        const preloaded = await loadPreloadedWeather();
+        if (preloaded && preloadedCovers(preloaded, lat, lon)) {
+          const snapshot = writtenSnapshotFromHourly(preloaded.forecast, key, writtenAt);
+          if (snapshot) return snapshot;
+        }
         const params = new URLSearchParams({
           latitude: lat,
           longitude: lon,
@@ -2587,17 +2592,31 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       function saveDailyWeather() {
         try { localStorage.setItem(DAILY_WEATHER_KEY, JSON.stringify(DAILY_WEATHER)); } catch (_) {}
       }
-      async function fetchDailyWeatherRecords(lat, lon, keys) {
-        const params = new URLSearchParams({
-          latitude: lat,
-          longitude: lon,
-          daily: 'temperature_2m_max,temperature_2m_min',
-          hourly: 'temperature_2m,weather_code',
-          timezone: 'auto',
-          past_days: '92',
-          forecast_days: '1'
-        });
-        const data = await fetchJsonWithTimeout('https://api.open-meteo.com/v1/forecast?' + params.toString(), 20000);
+      let preloadedWeatherPromise = null;
+      function loadPreloadedWeather() {
+        if (!preloadedWeatherPromise) {
+          const url = new URL('./weather-preloaded.json?t=' + Date.now(), location.href).href;
+          preloadedWeatherPromise = fetch(url, { cache: 'no-store' })
+            .then(response => {
+              if (!response.ok) throw new Error('preloaded weather HTTP ' + response.status);
+              return response.json();
+            })
+            .then(data => data && data.forecast ? data : null)
+            .catch(() => null);
+        }
+        return preloadedWeatherPromise;
+      }
+      function preloadedCovers(data, lat, lon) {
+        const center = data && data.center;
+        const generated = Date.parse(data && data.generatedAt || '');
+        if (!center || !Number.isFinite(generated) || Date.now() - generated > 36 * 60 * 60 * 1000) return false;
+        const toRad = value => value * Math.PI / 180;
+        const dLat = toRad(Number(lat) - center.lat), dLon = toRad(Number(lon) - center.lon);
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(Number(lat))) * Math.cos(toRad(center.lat)) * Math.sin(dLon / 2) ** 2;
+        const distance = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return distance <= Number(center.radiusKm || 120);
+      }
+      function dailyWeatherRecordsFromData(data, keys, lat, lon) {
         const daily = data && data.daily || {};
         const hourly = data && data.hourly || {};
         const records = {};
@@ -2636,6 +2655,24 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           };
         });
         return records;
+      }
+      async function fetchDailyWeatherRecords(lat, lon, keys) {
+        const preloaded = await loadPreloadedWeather();
+        if (preloaded && preloadedCovers(preloaded, lat, lon)) {
+          const local = dailyWeatherRecordsFromData(preloaded.forecast, keys, lat, lon);
+          if (Object.keys(local).length) return local;
+        }
+        const params = new URLSearchParams({
+          latitude: lat,
+          longitude: lon,
+          daily: 'temperature_2m_max,temperature_2m_min',
+          hourly: 'temperature_2m,weather_code',
+          timezone: 'auto',
+          past_days: '92',
+          forecast_days: '1'
+        });
+        const data = await fetchJsonWithTimeout('https://api.open-meteo.com/v1/forecast?' + params.toString(), 20000);
+        return dailyWeatherRecordsFromData(data, keys, lat, lon);
       }
       function requestDailyWeatherBackfill() {
         if (dailyWeatherRequest) return dailyWeatherRequest;

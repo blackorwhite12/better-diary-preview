@@ -1,4 +1,4 @@
-const CACHE_NAME = 'better-diary-v71';
+const CACHE_NAME = 'better-diary-v72';
 const APP_SHELL = [
   './index.html',
   './manifest.webmanifest',
@@ -6,6 +6,7 @@ const APP_SHELL = [
   './vendor/speech-recognition.js',
   './vendor/lunar.js',
   './native-storage-sync.js?v=4',
+  './weather-preloaded.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
@@ -39,6 +40,18 @@ self.addEventListener('fetch', event => {
           return response;
         })
         .catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
+  if (new URL(event.request.url).pathname.endsWith('/weather-preloaded.json')) {
+    event.respondWith(
+      fetch(event.request)
+        .then(response => {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put('./weather-preloaded.json', copy));
+          return response;
+        })
+        .catch(() => caches.match('./weather-preloaded.json'))
     );
     return;
   }

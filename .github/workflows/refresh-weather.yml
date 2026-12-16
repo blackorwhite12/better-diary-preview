@@ -1,0 +1,34 @@
+name: Refresh preloaded weather
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Hangzhou weather
+        run: |
+          curl --fail --silent --show-error --retry 3 --max-time 40 \
+            "https://api.open-meteo.com/v1/forecast?latitude=30.132454&longitude=120.04398&daily=temperature_2m_max,temperature_2m_min&hourly=temperature_2m,weather_code&timezone=auto&past_days=92&forecast_days=1" \
+            -o /tmp/weather-open.json
+          jq --arg generatedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{generatedAt:$generatedAt,center:{city:"杭州",lat:30.132454,lon:120.04398,radiusKm:120},forecast:.}' \
+            /tmp/weather-open.json > v7/weather-preloaded.json
+          jq -e '.forecast.hourly.time | length > 100' v7/weather-preloaded.json >/dev/null
+      - name: Commit updated weather
+        run: |
+          if git diff --quiet -- v7/weather-preloaded.json; then
+            exit 0
+          fi
+          git config user.name "better-diary-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add v7/weather-preloaded.json
+          git commit -m "刷新预加载天气数据"
+          git push
