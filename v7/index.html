@@ -1752,7 +1752,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.5.4（Build 53）</div>
+        <div class="app-version">叨叨日记 · v1.5.5（Build 54）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
@@ -2565,29 +2565,39 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           }
           if (cleaned[cleaned.length - 1] !== phase) cleaned.push(phase);
         });
-        const shown = cleaned.length <= 3
-          ? cleaned
-          : [cleaned[0], cleaned[1], cleaned[cleaned.length - 1]];
-        const summary = shown.join('转');
+        const finalCode = rows[rows.length - 1].code;
+        const finalPhase = weatherPhase(finalCode);
+        const finalLabel = WEATHER_CODES[finalCode] || finalPhase || '天气';
+        const first = cleaned[0];
+        const coarseFinal = finalPhase || finalLabel;
+        const changedFromClear = ['晴', '多云'].includes(first);
+        const changedFromWeather = ['雨', '雪', '雷雨'].includes(first) && first !== coarseFinal;
+        const summary = cleaned.length > 1 && (changedFromClear || changedFromWeather)
+          ? first + '转' + finalLabel
+          : finalLabel;
         const temp = Math.round(rows[rows.length - 1].temp);
         return { summary, temp, text: summary + ' ' + temp + '°C' };
       }
       async function fetchWrittenSnapshot(lat, lon, key, writtenAt) {
         const preloaded = await loadPreloadedWeather();
         if (preloaded && preloadedCovers(preloaded, lat, lon)) {
-          const snapshot = writtenSnapshotFromHourly(preloaded.forecast, key, writtenAt);
-          if (snapshot) return snapshot;
+          const record = dailyWeatherRecordsFromData(preloaded.forecast, [key], lat, lon)[key];
+          if (record) return { summary: record.summary, temp: record.tempMax, text: record.text };
         }
         const params = new URLSearchParams({
           latitude: lat,
           longitude: lon,
-          hourly: 'temperature_2m,weather_code',
+          daily: 'temperature_2m_max,temperature_2m_min,weather_code',
           timezone: 'auto',
           past_days: '1',
           forecast_days: '1'
         });
-        const data = await fetchJsonWithTimeout('https://api.open-meteo.com/v1/forecast?' + params.toString(), 10000);
-        return writtenSnapshotFromHourly(data, key, writtenAt);
+        try {
+          const data = await fetchJsonWithTimeout('https://api.open-meteo.com/v1/forecast?' + params.toString(), 10000);
+          const record = dailyWeatherRecordsFromData(data, [key], lat, lon)[key];
+          if (record) return { summary: record.summary, temp: record.tempMax, text: record.text };
+        } catch (_) {}
+        return null;
       }
       function saveDailyWeather() {
         try { localStorage.setItem(DAILY_WEATHER_KEY, JSON.stringify(DAILY_WEATHER)); } catch (_) {}
@@ -2618,40 +2628,19 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       }
       function dailyWeatherRecordsFromData(data, keys, lat, lon) {
         const daily = data && data.daily || {};
-        const hourly = data && data.hourly || {};
         const records = {};
         keys.forEach(key => {
           const dayIndex = Array.isArray(daily.time) ? daily.time.indexOf(key) : -1;
-          const rows = [];
-          (hourly.time || []).forEach((stamp, index) => {
-            const text = String(stamp || '');
-            if (text.slice(0, 10) !== key) return;
-            const code = Number(hourly.weather_code && hourly.weather_code[index]);
-            const temp = Number(hourly.temperature_2m && hourly.temperature_2m[index]);
-            if (Number.isFinite(code)) rows.push({ hour: Number(text.slice(11, 13)), code, temp });
-          });
-          if (!rows.length) return;
-          let min = dayIndex >= 0 ? Number(daily.temperature_2m_min && daily.temperature_2m_min[dayIndex]) : NaN;
-          let max = dayIndex >= 0 ? Number(daily.temperature_2m_max && daily.temperature_2m_max[dayIndex]) : NaN;
-          if (!Number.isFinite(min) || !Number.isFinite(max)) {
-            const temps = rows.map(row => row.temp).filter(Number.isFinite);
-            if (!temps.length) return;
-            min = Math.min(...temps);
-            max = Math.max(...temps);
-          }
-          let selected = Math.max(...rows.map(row => row.code));
-          if (selected <= 3) {
-            const counts = {};
-            rows.filter(row => row.hour >= 6 && row.hour <= 21).forEach(row => { counts[row.code] = (counts[row.code] || 0) + 1; });
-            const entries = Object.entries(counts).map(([code, count]) => ({ code: Number(code), count }));
-            entries.sort((a, b) => b.count - a.count || b.code - a.code);
-            if (entries.length) selected = entries[0].code;
-          }
+          if (dayIndex < 0) return;
+          const min = Number(daily.temperature_2m_min && daily.temperature_2m_min[dayIndex]);
+          const max = Number(daily.temperature_2m_max && daily.temperature_2m_max[dayIndex]);
+          const selected = Number(daily.weather_code && daily.weather_code[dayIndex]);
+          if (!Number.isFinite(min) || !Number.isFinite(max) || !Number.isFinite(selected)) return;
           const label = WEATHER_CODES[selected] || '天气';
           records[key] = {
             text: label + ' ' + weatherRangeText(min, max), summary: label,
             tempMin: Math.round(min), tempMax: Math.round(max), code: selected,
-            loc: '', lat, lon, provisional: key === todayKey, updatedAt: Date.now()
+            loc: '', lat, lon, weatherVersion: 3, provisional: key === todayKey, updatedAt: Date.now()
           };
         });
         return records;
@@ -2665,8 +2654,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         const params = new URLSearchParams({
           latitude: lat,
           longitude: lon,
-          daily: 'temperature_2m_max,temperature_2m_min',
-          hourly: 'temperature_2m,weather_code',
+          daily: 'temperature_2m_max,temperature_2m_min,weather_code',
           timezone: 'auto',
           past_days: '92',
           forecast_days: '1'
@@ -2682,7 +2670,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
           keys.push(dateKeyOf(d.getFullYear(), d.getMonth(), d.getDate()));
         }
-        const missing = keys.filter(key => !DAILY_WEATHER[key] || DAILY_WEATHER[key].provisional);
+        const missing = keys.filter(key => !DAILY_WEATHER[key] || DAILY_WEATHER[key].provisional || DAILY_WEATHER[key].weatherVersion !== 3);
         if (!missing.length) { dailyWeatherStatus = 'done'; return Promise.resolve(); }
         dailyWeatherStatus = 'loading';
         if (state.sheetDate) renderSheetWeather(state.sheetDate);
@@ -2715,7 +2703,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       function requestEntryWeather(key) {
         const e = entry(key);
         if (!e || e.sample || key !== todayKey || !hasDiaryWriting(e) || !e.writtenAt) return;
-        if (e.wx && e.wxLoc) return;
+        if (e.wx && e.wxLoc && e.wxVersion === 3) return;
         const city = LOCATION_CITIES.find(item => item.name === e.loc);
         const hasCoords = e.locLat !== undefined && e.locLat !== null && e.locLon !== undefined && e.locLon !== null &&
           Number.isFinite(Number(e.locLat)) && Number.isFinite(Number(e.locLon));
@@ -2752,6 +2740,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
             }
             currentEntry.wx = weatherText;
             currentEntry.wxKind = 'written';
+            currentEntry.wxVersion = 3;
             currentEntry.wxSummary = weatherSummary;
             currentEntry.wxAt = currentEntry.writtenAt;
             currentEntry.wxFetchedAt = Date.now();
