@@ -1752,7 +1752,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.5.2（Build 51）</div>
+        <div class="app-version">叨叨日记 · v1.5.3（Build 52）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
@@ -2250,15 +2250,47 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         });
         return best && best.distance <= 140 ? best.name : '';
       }
-      function fetchJsonWithTimeout(url, timeout = 8000) {
+      function recordWeatherDebug(info) {
+        try {
+          localStorage.setItem('better-diary-weather-debug-v1', JSON.stringify({ ...info, at: Date.now() }));
+        } catch (_) {}
+      }
+      async function fetchJsonWithTimeout(url, timeout = 8000) {
+        const started = Date.now();
+        let host = '';
+        try { host = new URL(url).hostname; } catch (_) {}
+        const cap = window.Capacitor;
+        if (cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform()) {
+          try {
+            const http = (cap.Plugins && cap.Plugins.CapacitorHttp) || cap.registerPlugin('CapacitorHttp');
+            const response = await http.get({
+              url, headers: { Accept: 'application/json' },
+              connectTimeout: timeout, readTimeout: timeout, responseType: 'json'
+            });
+            if (!(response.status >= 200 && response.status < 300)) throw new Error('HTTP ' + response.status);
+            let data = response.data;
+            if (typeof data === 'string') data = JSON.parse(data);
+            if (!data || typeof data !== 'object') throw new Error('empty response');
+            recordWeatherDebug({ ok: true, transport: 'native', host, status: response.status, ms: Date.now() - started });
+            return data;
+          } catch (error) {
+            recordWeatherDebug({ ok: false, transport: 'native', host, error: String(error && error.message || error), ms: Date.now() - started });
+          }
+        }
         const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
         const timer = setTimeout(() => { if (controller) controller.abort(); }, timeout);
-        return fetch(url, { cache: 'no-store', signal: controller ? controller.signal : undefined })
-          .then(response => {
-            if (!response.ok) throw new Error('request failed');
-            return response.json();
-          })
-          .finally(() => clearTimeout(timer));
+        try {
+          const response = await fetch(url, { cache: 'no-store', signal: controller ? controller.signal : undefined });
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          const data = await response.json();
+          recordWeatherDebug({ ok: true, transport: 'web', host, status: response.status, ms: Date.now() - started });
+          return data;
+        } catch (error) {
+          recordWeatherDebug({ ok: false, transport: 'web', host, error: String(error && error.message || error), ms: Date.now() - started });
+          throw error;
+        } finally {
+          clearTimeout(timer);
+        }
       }
       function gpsPlace() {
         if (!navigator.geolocation) return Promise.resolve(null);
