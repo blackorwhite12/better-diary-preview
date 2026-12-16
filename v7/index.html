@@ -1661,6 +1661,11 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
     }
     #diary-mock .sheet .s-weather[hidden] { display: none; }
     #diary-mock .sheet .s-weather.pending { color: var(--ink-soft); font-weight: 500; }
+    #diary-mock .sheet .s-weather.error {
+      color: #a8442e; cursor: pointer; font-weight: 600;
+      background: color-mix(in srgb, #d86d64 14%, var(--paper-deep));
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, #d86d64 42%, transparent);
+    }
     #diary-mock .s-highlight-row {
       display: flex; align-items: center; gap: 8px; margin: 8px 0; padding: 7px 9px;
       border-radius: 12px; background: color-mix(in srgb, var(--gold) 10%, var(--paper-deep));
@@ -1747,7 +1752,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.5.1（Build 50）</div>
+        <div class="app-version">叨叨日记 · v1.5.2（Build 51）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
@@ -2179,6 +2184,40 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       ].map(([name, lat, lon]) => ({ name, lat, lon }));
       let devicePlaceCache = null;
       let devicePlaceRequest = null;
+      function rememberDevicePlace(place) {
+        if (!place || !Number.isFinite(Number(place.lat)) || !Number.isFinite(Number(place.lon))) return;
+        try {
+          localStorage.setItem('better-diary-last-place-v1', JSON.stringify({
+            city: place.city || '', lat: Number(place.lat), lon: Number(place.lon), savedAt: Date.now()
+          }));
+        } catch (_) {}
+      }
+      function lastKnownPlace() {
+        try {
+          const saved = JSON.parse(localStorage.getItem('better-diary-last-place-v1') || 'null');
+          const lat = Number(saved && saved.lat), lon = Number(saved && saved.lon);
+          if (Number.isFinite(lat) && Number.isFinite(lon)) {
+            return { city: saved.city || nearestCity(lat, lon) || '当前位置', lat, lon, source: 'saved' };
+          }
+        } catch (_) {}
+        const keys = Object.keys(DAYS).sort().reverse();
+        for (const key of keys) {
+          const e = DAYS[key];
+          if (!e || e.sample) continue;
+          const city = LOCATION_CITIES.find(item => item.name === e.loc);
+          if (e.locSource === 'device' && e.locLat !== undefined && e.locLon !== undefined &&
+              Number.isFinite(Number(e.locLat)) && Number.isFinite(Number(e.locLon))) {
+            return { city: e.loc || nearestCity(Number(e.locLat), Number(e.locLon)) || '当前位置', lat: Number(e.locLat), lon: Number(e.locLon), source: 'saved' };
+          }
+          if (e.locSource === 'device' && city) return { city: city.name, lat: city.lat, lon: city.lon, source: 'saved' };
+        }
+        for (const key of keys) {
+          const e = DAYS[key];
+          const city = e && LOCATION_CITIES.find(item => item.name === e.loc);
+          if (city) return { city: city.name, lat: city.lat, lon: city.lon, source: 'saved' };
+        }
+        return null;
+      }
       function cityFromText(text) {
         const value = String(text || '').replace(/\s+/g, '');
         if (!value) return '';
@@ -2274,7 +2313,11 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
             const fallback = await ipTask;
             if (fallback && fallback.city) place = { ...place, city: fallback.city };
           }
-          if (place && place.city) devicePlaceCache = place;
+          if (place && Number.isFinite(Number(place.lat)) && Number.isFinite(Number(place.lon))) {
+            if (!place.city) place = { ...place, city: nearestCity(Number(place.lat), Number(place.lon)) || '当前位置' };
+            devicePlaceCache = place;
+            rememberDevicePlace(place);
+          }
           return place;
         })().finally(() => { devicePlaceRequest = null; });
         return devicePlaceRequest;
@@ -2336,6 +2379,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       }
       function weatherStatusText(key) {
         if (dailyWeatherStatus === 'loading' && key === todayKey && !DAILY_WEATHER[key]) return '天气查询中…';
+        if (dailyWeatherStatus === 'error' && key === todayKey && !DAILY_WEATHER[key]) return '天气暂未获取 · 点此重试';
         return '';
       }
       function metaTextForEntry(key, e, includeVisibility, includeWeather = true) {
@@ -2373,6 +2417,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         const e = entry(key);
         if (e.sample || e.locSource === 'manual' || key !== todayKey) return;
         requestDevicePlace().then(place => {
+          if (!place || !Number.isFinite(Number(place.lat)) || !Number.isFinite(Number(place.lon))) place = lastKnownPlace();
           const current = entry(key);
           if (!place || !Number.isFinite(place.lat) || !Number.isFinite(place.lon) || current.locSource === 'manual') return;
           current.loc = place.city || current.loc || '当前位置';
@@ -2574,7 +2619,8 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         if (state.sheetDate) renderSheetWeather(state.sheetDate);
         if (state.screen === 'diary' && state.activeDate) updateDiaryMeta(state.activeDate);
         dailyWeatherRequest = (async () => {
-          const place = await requestDevicePlace();
+          let place = await requestDevicePlace();
+          if (!place || !Number.isFinite(Number(place.lat)) || !Number.isFinite(Number(place.lon))) place = lastKnownPlace();
           if (!place || !Number.isFinite(place.lat) || !Number.isFinite(place.lon)) {
             dailyWeatherStatus = 'error';
             return;
@@ -3109,15 +3155,16 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         if (weather.wx) {
           box.textContent = '天气 · ' + weather.wx + (weather.loc ? ' · ' + weather.loc : '');
           box.hidden = false;
-          box.classList.remove('pending');
+          box.classList.remove('pending', 'error');
         } else if (statusText) {
           box.textContent = statusText;
           box.hidden = false;
-          box.classList.add('pending');
+          box.classList.toggle('pending', dailyWeatherStatus === 'loading');
+          box.classList.toggle('error', dailyWeatherStatus === 'error');
         } else {
           box.textContent = '';
           box.hidden = true;
-          box.classList.remove('pending');
+          box.classList.remove('pending', 'error');
         }
       }
 
@@ -5364,6 +5411,12 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       $('#shareClose').addEventListener('click', closeShare);
       $('#shareAction').addEventListener('click', () => { closeShare(); showToast('已生成分享卡片，去朋友圈晒一晒（演示）'); });
       $('#playStart').addEventListener('click', () => playCue('start'));
+      $('#sWeather').addEventListener('click', () => {
+        if (dailyWeatherStatus !== 'error' || dailyWeatherRequest) return;
+        dailyWeatherStatus = 'idle';
+        requestDailyWeatherBackfill();
+        if (state.sheetDate) renderSheetWeather(state.sheetDate);
+      });
       $('#playStop').addEventListener('click', () => playCue('stop'));
       $('#playError').addEventListener('click', () => playCue('error'));
 
