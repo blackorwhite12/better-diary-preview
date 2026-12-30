@@ -37,6 +37,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
 <div id="diary-mock" data-theme="warm">
   <style>
     #diary-mock {
+      width: min(372px, 100vw);
       --paper: light-dark(#faf8f5, #201c17);
       --paper-deep: light-dark(#f1ece2, #2a251f);
       --ink: light-dark(#2c2416, #efe6d8);
@@ -1771,6 +1772,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
     @media (max-width: 520px), (display-mode: standalone) {
       body { padding: 0 !important; background: #faf8f5 !important; display: block !important; }
       html, body, #diary-mock { overflow-x: hidden !important; }
+      #diary-mock { width: 100vw; }
       #diary-mock .stage { min-height: 100dvh; }
       #diary-mock .phone {
         width: 100%; height: 100dvh; min-height: 100dvh; aspect-ratio: auto;
@@ -1815,7 +1817,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button type="button" class="quick-add otd" id="otdBtn">那年今日</button>
           <button type="button" class="quick-add" id="searchBtn">找日记</button>
         </div>
-        <div class="app-version">叨叨日记 · v1.6.0（Build 58）</div>
+        <div class="app-version">叨叨日记 · v1.6.1（Build 59）</div>
         <div class="streak-wrap" id="streakWrap">
           <span class="streak-cap">连续天数</span>
           <button type="button" class="streak" id="streakBadge" aria-label="连续天数，点击隐藏">🔥 12</button>
