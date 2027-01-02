@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T23:37:47Z",
+  "generatedAt": "2027-01-02T06:14:27Z",
   "center": {
     "city": "杭州",
     "lat": 30.132454,
@@ -9,7 +9,7 @@
   "forecast": {
     "latitude": 30.123022,
     "longitude": 120.07009,
-    "generationtime_ms": 0.4906654357910156,
+    "generationtime_ms": 0.4711151123046875,
     "utc_offset_seconds": 28800,
     "timezone": "Asia/Shanghai",
     "timezone_abbreviation": "GMT+8",
@@ -304,7 +304,7 @@
         1.2,
         5.2,
         -0.8,
-        -2.9
+        -2.7
       ],
       "weather_code": [
         53,
@@ -399,7 +399,7 @@
         3,
         3,
         3,
-        1
+        2
       ]
     }
   }
